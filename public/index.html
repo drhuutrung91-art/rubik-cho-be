@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Học Rubik 3x3 Cho Bé — Vui Từng Bước</title>
+  <meta name="description" content="Trang web học giải khối Rubik 3x3 bằng mô phỏng 3D vui nhộn dành cho bé 7 tuổi: kể chuyện 7 bước dễ nhớ, phát sáng lát cắt đang xoay, mini-game luyện nhịp P/T, bảng sao thưởng và chế độ tô màu khối của bé.">
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@600;700;800&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+  <canvas id="confetti" aria-hidden="true"></canvas>
+
+  <header>
+    <div class="brand">
+      <h1>🎲 Học Rubik 3x3 Cho Bé</h1>
+      <p class="hold-pill">Cách cầm đúng: <strong>☀️ Vàng trên</strong> · <strong>🌿 Xanh lá trước</strong> · <strong>❄️ Trắng dưới</strong></p>
+    </div>
+    <div class="top-actions">
+      <div class="star-pill" aria-live="polite" title="Số ngôi sao bé đã sưu tầm">⭐ <span id="starCount">0/9</span></div>
+      <button type="button" class="chip-btn" id="bSound" aria-pressed="true">🔊 Âm thanh</button>
+      <button type="button" class="chip-btn" id="bSpeech" aria-pressed="false">🗣️ Đọc to</button>
+      <button type="button" class="chip-btn" id="bParent">👨‍👩‍👧 Phụ huynh</button>
+    </div>
+  </header>
+
+  <div class="legend" aria-label="2 nhịp thần kỳ">
+    <span><b style="background:var(--orange)">P</b>Tay phải = R · U · R' · U'</span>
+    <span><b style="background:var(--blue)">T</b>Tay trái = F' · U' · F · U</span>
+  </div>
+
+  <nav id="tabs" role="tablist" aria-label="Bản đồ 7 bước học Rubik"></nav>
+
+  <main>
+    <section class="stage" aria-label="Khối Rubik 3D mô phỏng">
+      <div class="fig" id="fig">
+        <div class="load" id="load">Đang mở hộp khối Rubik 3D…</div>
+        <div class="cur" id="cur" aria-live="polite"></div>
+        <div class="viewbtns">
+          <button type="button" id="home" title="Quay về góc nhìn chuẩn">🏠 Góc chuẩn</button>
+          <button type="button" id="back" title="Xoay xem mặt phía sau">🔄 Mặt sau</button>
+          <button type="button" id="bottom" title="Ngó xuống mặt đáy trắng">👇 Mặt đáy</button>
+        </div>
+        <div class="drag-hint">👆 Kéo nhẹ để xoay xem quanh khối</div>
+      </div>
+
+      <div class="ctl" id="ctl">
+        <button type="button" id="bStart" title="Quay lại đầu tình huống">⟲ Làm lại</button>
+        <button type="button" id="bPrev" title="Lùi một nước">‹ Lùi</button>
+        <button type="button" id="bPlay" class="play" title="Tự động chạy hoặc dừng">▶ Chạy</button>
+        <button type="button" id="bNext" title="Tới một nước">Tới ›</button>
+        <div class="speed" role="group" aria-label="Tốc độ xoay">
+          <span>Tốc độ:</span>
+          <button type="button" data-s="1100" aria-pressed="true">🐢 Chậm</button>
+          <button type="button" data-s="650">🐇 Vừa</button>
+          <button type="button" data-s="300">🚀 Nhanh</button>
+        </div>
+      </div>
+
+      <div class="pad" id="pad" aria-label="Bàn nút xoay Rubik"></div>
+    </section>
+
+    <section class="panel" aria-label="Bảng hướng dẫn">
+      <h2 id="tTitle"></h2>
+      <p class="goal" id="tGoal"></p>
+      <ol class="how" id="tHow"></ol>
+
+      <div id="lesson">
+        <h3>Chọn tình huống để xem</h3>
+        <div class="cases" id="tCases"></div>
+
+        <h3>Các nước xoay — bấm từng ô hoặc bấm “Chạy”</h3>
+        <div class="seq" id="tSeq" aria-live="polite"></div>
+
+        <div class="fin" id="fin"><span id="finText"></span></div>
+        <button type="button" class="star-btn" id="bStar"></button>
+
+        <div class="tip-box" id="tTipBox"><span id="tTip"></span></div>
+        <label class="opt" id="optGrey">
+          <input type="checkbox" id="grey" checked>
+          <span>Làm mờ các ô chưa cần nhìn để bé tập trung hơn</span>
+        </label>
+      </div>
+
+      <div id="gameView" aria-live="polite"></div>
+
+      <div id="mine">
+        <h3>1 · Chọn màu giống khối Rubik của bé</h3>
+        <div class="pal" id="pal"></div>
+        <p class="tip-box">Bé chạm ô màu để chọn cọ vẽ. Nếu khối thật có màu đậm/nhạt khác một chút thì bấm chữ “đổi sắc” ở dưới ô màu nhé!</p>
+
+        <h3>2 · Chạm từng ô trên sơ đồ để tô màu</h3>
+        <div class="net" id="net" aria-label="Sơ đồ trải phẳng 6 mặt Rubik"></div>
+        <div class="counts" id="counts"></div>
+
+        <div class="row">
+          <button type="button" class="go" id="mCheck">✅ Kiểm tra khối</button>
+          <button type="button" id="mClear">🧹 Xóa tô lại</button>
+          <button type="button" id="mSolved">✨ Khối đã giải</button>
+          <button type="button" id="mReset">🎨 Màu chuẩn</button>
+        </div>
+        <p class="msg" id="mMsg" role="status"></p>
+        <p class="tip-box">Ô có chấm tròn là ô giữa, không đổi màu được: bé cầm khối thật sao cho tâm vàng ở trên, tâm xanh lá ở trước. Mặt dưới (D) tô theo đúng chiều lật nhìn xuống (hàng trên sát mặt trước).</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal hướng dẫn phụ huynh -->
+  <div class="modal-bg" id="parentModal" hidden role="dialog" aria-modal="true" aria-labelledby="parentTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="parentTitle">👨‍👩‍👧 Lộ trình 7 ngày cùng bé học Rubik</h2>
+        <button type="button" class="modal-close" id="closeParent" aria-label="Đóng">✕</button>
+      </div>
+      <p style="margin:8px 0 0;color:var(--mute);font-size:15px;">Mỗi ngày chỉ cần 10–15 phút vui vẻ, đừng ép bé nhớ công thức khô khan. Khi bé thấy vui và hào hứng thì bé nhớ cực nhanh!</p>
+      <div class="pguide-list" id="parentList"></div>
+      <button type="button" class="danger-btn" id="bResetStars">🗑️ Xóa sao để bé chơi lại từ đầu</button>
+    </div>
+  </div>
+
+  <!-- Modal chúc mừng chiến thắng -->
+  <div class="modal-bg" id="victoryModal" hidden role="dialog" aria-modal="true" aria-labelledby="victoryTitle">
+    <div class="modal-card victory-card">
+      <div class="victory-trophy">🏆</div>
+      <h2 id="victoryTitle">Siêu Sao Rubik 3x3!</h2>
+      <p id="victoryText"></p>
+      <div class="row" style="justify-content:center;">
+        <button type="button" class="go" id="victoryToMine">🎨 Sang Khối của bé</button>
+        <button type="button" id="closeVictory">Chơi tiếp nha!</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./vendor/three.min.js"></script>
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

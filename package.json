@@ -1,0 +1,13 @@
+{
+  "name": "rubik-kids",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Trang web học giải Rubik 3x3 vui nhộn cho bé 7 tuổi",
+  "scripts": {
+    "test": "node tests/verify-cube.mjs && node tests/verify-blake3.mjs",
+    "dev": "python3 -m http.server 8788 --directory public",
+    "deploy": "node scripts/deploy-cf-pages.mjs",
+    "deploy:check": "node scripts/deploy-cf-pages.mjs --dry-run"
+  }
+}
