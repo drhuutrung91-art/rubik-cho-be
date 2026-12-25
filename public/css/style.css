@@ -2265,3 +2265,798 @@ main {
     font-size: 8px;
   }
 }
+
+/* =====================================================================
+   Nâng cấp mới: Mascot bar, Bộ áo (Skins), Chế độ Bé tự học, Tự vuốt,
+   Cứu hộ xoay nhầm, Luyện riêng từng bước, Quét camera, Nhiệm vụ mỗi ngày
+   ===================================================================== */
+
+/* Skin nền sân khấu 3D */
+.stage.skin-classic {
+  background: radial-gradient(circle at 30% 20%, #34416b 0%, var(--stage) 72%);
+  border-color: #354168;
+}
+
+.stage.skin-candy {
+  background: radial-gradient(circle at 28% 18%, #ffeaf4 0%, #ffcfe5 48%, #ffbcd9 100%);
+  border-color: #f48bb6;
+  box-shadow: 0 12px 28px rgba(226, 98, 152, 0.28);
+}
+
+.stage.skin-candy .fig {
+  background-image:
+    radial-gradient(3px 3px at 14% 22%, rgba(255, 255, 255, 0.9), transparent),
+    radial-gradient(2.5px 2.5px at 84% 18%, rgba(255, 232, 130, 0.9), transparent),
+    radial-gradient(2px 2px at 76% 74%, rgba(255, 255, 255, 0.8), transparent),
+    radial-gradient(3px 3px at 22% 82%, rgba(255, 162, 206, 0.7), transparent),
+    radial-gradient(2px 2px at 52% 12%, rgba(255, 255, 255, 0.85), transparent);
+}
+
+.stage.skin-candy .mascot-bar {
+  background: linear-gradient(90deg, #fff6fb 0%, #ffe6f2 100%);
+  border-bottom-color: #f7b0cf;
+  color: #6b1d45;
+}
+
+.stage.skin-candy .ctl {
+  background: #ffe1ef;
+  border-top-color: #f7b0cf;
+}
+
+.stage.skin-candy .ctl button {
+  background: #fff8fc;
+  color: #6b1d45;
+  border-color: #f39cc2;
+  box-shadow: 0 3px 0 #e68cb4;
+}
+
+.stage.skin-candy .ctl .play {
+  background: var(--sun);
+  color: #24293d;
+  border-color: var(--sun-dark);
+  box-shadow: 0 4px 0 var(--sun-dark);
+}
+
+.stage.skin-candy .speed {
+  color: #7d2c54;
+}
+
+.stage.skin-candy .speed button[aria-pressed="true"] {
+  background: #ff5f8f;
+  color: #fff;
+  border-color: #d63667;
+}
+
+.stage.skin-space {
+  background: radial-gradient(circle at 28% 18%, #312e81 0%, #16143d 55%, #090b22 100%);
+  border-color: #5b5fe0;
+  box-shadow: 0 12px 30px rgba(34, 211, 238, 0.22);
+}
+
+.stage.skin-space .fig {
+  background-image:
+    radial-gradient(2px 2px at 10% 15%, rgba(255, 255, 255, 0.95), transparent),
+    radial-gradient(2.5px 2.5px at 85% 20%, rgba(125, 249, 255, 0.95), transparent),
+    radial-gradient(1.5px 1.5px at 68% 78%, rgba(255, 255, 255, 0.85), transparent),
+    radial-gradient(2.5px 2.5px at 24% 80%, rgba(216, 180, 254, 0.9), transparent),
+    radial-gradient(2px 2px at 48% 10%, rgba(255, 238, 150, 0.9), transparent),
+    radial-gradient(1.5px 1.5px at 90% 60%, rgba(255, 255, 255, 0.8), transparent),
+    radial-gradient(1.5px 1.5px at 36% 42%, rgba(125, 249, 255, 0.75), transparent);
+}
+
+.stage.skin-space .mascot-bar {
+  background: linear-gradient(90deg, #1b1852 0%, #26236e 100%);
+  border-bottom-color: #4f57c9;
+  color: #e6f4ff;
+}
+
+.stage.skin-space .ctl {
+  background: #101033;
+  border-top-color: #3d409e;
+}
+
+.stage.skin-wood {
+  background:
+    repeating-linear-gradient(
+      12deg,
+      rgba(120, 68, 22, 0.08) 0px,
+      rgba(120, 68, 22, 0.08) 12px,
+      transparent 12px,
+      transparent 28px
+    ),
+    radial-gradient(circle at 28% 18%, #f8d89c 0%, #dfb06a 55%, #b97d3b 100%);
+  border-color: #8c5522;
+  box-shadow: 0 12px 28px rgba(105, 62, 20, 0.28);
+}
+
+.stage.skin-wood .fig {
+  background-image:
+    radial-gradient(2.5px 2.5px at 18% 24%, rgba(255, 248, 220, 0.65), transparent),
+    radial-gradient(2px 2px at 80% 22%, rgba(255, 240, 190, 0.55), transparent),
+    radial-gradient(2px 2px at 72% 78%, rgba(255, 245, 210, 0.5), transparent);
+}
+
+.stage.skin-wood .mascot-bar {
+  background: linear-gradient(90deg, #fff6df 0%, #fae3b0 100%);
+  border-bottom-color: #c89149;
+  color: #4f2c0b;
+}
+
+.stage.skin-wood .ctl {
+  background: #7c491d;
+  border-top-color: #a96d35;
+}
+
+.stage.skin-wood .ctl button {
+  background: #965b26;
+  color: #fff6e6;
+  border-color: #c78b4b;
+  box-shadow: 0 3px 0 #522e0f;
+}
+
+.stage.skin-wood .ctl .play {
+  background: var(--sun);
+  color: #24293d;
+  border-color: var(--sun-dark);
+  box-shadow: 0 4px 0 var(--sun-dark);
+}
+
+.stage.skin-wood .speed {
+  color: #ffe9be;
+}
+
+/* Mascot bar ở đầu sân khấu 3D */
+.mascot-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 14px;
+  background: rgba(18, 24, 44, 0.88);
+  border-bottom: 2px solid #3c4a76;
+  color: #f4f7ff;
+  min-height: 52px;
+}
+
+.mascot-face {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.94);
+  border: 2px solid var(--sun);
+  font-size: 23px;
+  line-height: 1;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.16);
+  animation: mascotBob 2.2s ease-in-out infinite alternate;
+}
+
+@keyframes mascotBob {
+  from { transform: translateY(0) rotate(-3deg); }
+  to { transform: translateY(-2px) rotate(3deg); }
+}
+
+.mascot-text {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.3;
+  flex: 1;
+}
+
+/* Trạng thái bé tự vuốt */
+.swipe-status[hidden] {
+  display: none !important;
+}
+
+.swipe-status {
+  margin: 0;
+  padding: 10px 14px;
+  background: #e9f6ff;
+  border-top: 2px solid #8acaff;
+  color: #0e3d6b;
+  font-size: 15px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.swipe-status.ok {
+  background: #dff8ea;
+  border-top-color: #62d694;
+  color: #0a5b2e;
+}
+
+.swipe-status.bad {
+  background: #ffece6;
+  border-top-color: #ff9c84;
+  color: #8f2210;
+}
+
+/* Nút Bé tự vuốt & Cứu hộ xoay nhầm trong #ctl */
+.ctl .swipe-btn {
+  background: #1f4f75;
+  border-color: #4aa3e8;
+  color: #eef9ff;
+}
+
+.ctl .swipe-btn[aria-pressed="true"] {
+  background: #00b060;
+  border-color: #8af0be;
+  color: #fff;
+  box-shadow: 0 3px 0 var(--green-dark), 0 0 0 3px rgba(0, 230, 138, 0.35);
+}
+
+.ctl .rescue-btn {
+  background: #b8325a;
+  border-color: #ff8fb0;
+  color: #fff;
+  box-shadow: 0 3px 0 #7a1c38;
+}
+
+.stage.skin-candy .ctl .swipe-btn[aria-pressed="true"] {
+  background: #00b060;
+  color: #fff;
+  border-color: var(--green-dark);
+}
+
+.stage.skin-candy .ctl .rescue-btn {
+  background: #e83e72;
+  color: #fff;
+  border-color: #b41e4d;
+  box-shadow: 0 3px 0 #b41e4d;
+}
+
+/* Chế độ Bé tự học (#bKidsFocus + body.kids-focus) */
+#bKidsFocus[aria-pressed="true"] {
+  background: var(--sun);
+  border-color: var(--sun-dark);
+  color: #24293d;
+  box-shadow: 0 3px 0 var(--sun-dark);
+}
+
+#bParentSettings[aria-pressed="true"] {
+  background: #f0e8ff;
+  border-color: #8b5cf6;
+  color: #4c1d95;
+  box-shadow: 0 3px 0 #c4b5fd;
+}
+
+#bDaily {
+  background: #fff4e6;
+  border-color: #ffb178;
+  color: #9e3700;
+  box-shadow: 0 3px 0 #ffcca5;
+}
+
+body.kids-focus header {
+  padding-top: 10px;
+  padding-bottom: 6px;
+}
+
+body.kids-focus .legend,
+body.kids-focus .hold-pill,
+body.kids-focus #tabs,
+body.kids-focus .opt,
+body.kids-focus .drag-hint,
+body.kids-focus #tTipBox,
+body.kids-focus .ctl .speed,
+body.kids-focus .mode-toolbar:not(.parent-open) {
+  display: none !important;
+}
+
+body.kids-focus .mode-toolbar.parent-open {
+  display: flex;
+}
+
+body.kids-focus main {
+  grid-template-columns: minmax(0, 1.32fr) minmax(0, 0.92fr);
+  gap: 18px;
+}
+
+body.kids-focus .stage .fig {
+  height: clamp(380px, 68vh, 620px);
+}
+
+body.kids-focus .ctl {
+  gap: 10px;
+  padding: 14px 16px;
+}
+
+body.kids-focus #ctl #bPlay,
+body.kids-focus #ctl #bNext,
+body.kids-focus #ctl #bPrev,
+body.kids-focus #ctl #bSwipePractice,
+body.kids-focus #ctl #bRescue {
+  min-height: 54px;
+  padding: 0 18px;
+  font-size: 16.5px;
+  border-radius: 16px;
+}
+
+body.kids-focus #ctl #bPlay {
+  min-width: 136px;
+  font-size: 18px;
+}
+
+/* Nút & hộp Luyện riêng từng bước */
+.practice-launch-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 12px;
+  min-height: 48px;
+  padding: 10px 16px;
+  border-radius: 16px;
+  border: 2px solid #8a5cf6;
+  background: linear-gradient(180deg, #f6f2ff 0%, #e9dfff 100%);
+  color: #461e99;
+  font-size: 15.5px;
+  font-weight: 900;
+  box-shadow: 0 4px 0 #b89af9;
+  transition: transform 0.08s ease;
+}
+
+.practice-launch-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 #b89af9;
+}
+
+.practice-box[hidden] {
+  display: none !important;
+}
+
+.practice-box {
+  margin-top: 12px;
+  padding: 14px 15px;
+  border-radius: 18px;
+  border: 2.5px solid #a78bfa;
+  background: linear-gradient(180deg, #faf7ff 0%, #f1ebff 100%);
+  box-shadow: 0 4px 14px rgba(91, 33, 182, 0.12);
+}
+
+.practice-goal {
+  margin: 0 0 8px;
+  font-size: 15px;
+  font-weight: 800;
+  color: #3b177d;
+}
+
+.practice-msg {
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1.5px solid #d4c4ff;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #322452;
+  min-height: 40px;
+}
+
+.practice-msg.ok {
+  background: #e1f8eb;
+  border-color: #70d19a;
+  color: #0b6432;
+}
+
+.practice-msg.bad {
+  background: #ffe9e4;
+  border-color: #f7a494;
+  color: #982411;
+}
+
+.practice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.practice-actions button {
+  flex: 1 1 auto;
+  min-height: 44px;
+  padding: 7px 12px;
+  border-radius: 13px;
+  border: 2px solid #c4b5fd;
+  background: #fff;
+  color: #461e99;
+  font-size: 14px;
+  font-weight: 800;
+  box-shadow: 0 3px 0 #d5c8ff;
+}
+
+.practice-actions button:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #d5c8ff;
+}
+
+/* Nút Quét bằng camera trong Khối của bé */
+.row .scan-btn {
+  background: #e8f8f5;
+  border-color: #20b2aa;
+  color: #0b5d57;
+  box-shadow: 0 3px 0 #7cd3ce;
+}
+
+.row .scan-btn:hover {
+  background: #d5f5ef;
+}
+
+/* Dùng chung mô tả modal */
+.modal-lead {
+  margin: 8px 0 0;
+  color: var(--mute);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* Modal cứu hộ khi bé lỡ xoay nhầm (#rescueModal) */
+.rescue-btns {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.rescue-btns button {
+  min-height: 48px;
+  padding: 6px 8px;
+  border-radius: 14px;
+  border: 2px solid var(--line);
+  background: #fffdf7;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 900;
+  box-shadow: 0 3px 0 var(--line);
+}
+
+.rescue-btns button:hover {
+  background: #fff3d6;
+  border-color: var(--sun-dark);
+}
+
+.rescue-btns button:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--line);
+}
+
+.rescue-picked-wrap,
+.rescue-undo-wrap {
+  margin-top: 14px;
+  padding: 11px 13px;
+  border-radius: 16px;
+  border: 2px solid var(--line);
+  background: #fffaf0;
+}
+
+.rescue-undo-wrap {
+  background: #eaf8f0;
+  border-color: #84d8a8;
+}
+
+.rescue-lbl {
+  display: block;
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--mute);
+  margin-bottom: 6px;
+}
+
+.rescue-undo-wrap .rescue-lbl {
+  color: #0b6432;
+}
+
+.rescue-picked,
+.rescue-undo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 36px;
+  align-items: center;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+/* Modal quét camera (#scanModal) */
+.scan-card {
+  width: min(490px, 100%);
+}
+
+.scan-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.scan-steps > span,
+.scan-steps > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 34px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 2px solid var(--line);
+  background: #fffdf7;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--mute);
+}
+
+.scan-steps .done {
+  background: #e1f8eb;
+  border-color: #70d19a;
+  color: #0b6432;
+}
+
+.scan-steps .now,
+.scan-steps .active {
+  background: var(--sun);
+  border-color: var(--sun-dark);
+  color: #24293d;
+}
+
+.scan-hint {
+  margin: 10px 0 8px;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #1f457d;
+}
+
+.scan-viewport {
+  position: relative;
+  width: min(320px, 100%);
+  aspect-ratio: 1;
+  margin: 0 auto;
+  border-radius: 20px;
+  overflow: hidden;
+  border: 3px solid #2b3557;
+  background: #14192b;
+  box-shadow: 0 8px 20px rgba(20, 25, 43, 0.22);
+}
+
+.scan-viewport video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.scan-guide-grid {
+  position: absolute;
+  inset: 12%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  gap: 6px;
+  pointer-events: none;
+}
+
+.scan-guide-grid span {
+  border: 2.5px dashed rgba(255, 226, 70, 0.92);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.45);
+}
+
+.scan-preview {
+  display: grid;
+  grid-template-columns: repeat(3, 48px);
+  gap: 6px;
+  justify-content: center;
+  margin: 12px auto 0;
+}
+
+.scan-preview > * {
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  border: 2.5px solid rgba(0, 0, 0, 0.26);
+  padding: 0;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.14);
+}
+
+.scan-msg {
+  margin: 10px 0 0;
+  padding: 9px 12px;
+  border-radius: 13px;
+  background: #eef6ff;
+  border: 2px solid #c9e0ff;
+  font-size: 14px;
+  font-weight: 700;
+  color: #1f457d;
+  text-align: center;
+  min-height: 38px;
+}
+
+.scan-msg.ok {
+  background: #e1f8eb;
+  border-color: #70d19a;
+  color: #0b6432;
+}
+
+.scan-msg.bad {
+  background: #ffe9e4;
+  border-color: #f7a494;
+  color: #982411;
+}
+
+/* Modal Nhiệm vụ mỗi ngày & Bộ áo (#dailyModal) */
+.daily-streak-box {
+  margin-top: 12px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #fff3c9 0%, #ffe0b5 100%);
+  border: 2px solid #f7c35c;
+  color: #6b3b00;
+  font-size: 16px;
+  font-weight: 900;
+  text-align: center;
+}
+
+.daily-subhead {
+  margin: 16px 0 8px;
+  font-size: 14px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--mute);
+}
+
+.daily-quest-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.daily-quest-item,
+.quest-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 11px 13px;
+  border-radius: 16px;
+  border: 2px solid var(--line);
+  background: #fffdf8;
+}
+
+.daily-quest-item.done,
+.quest-card.done {
+  background: #e6f9ef;
+  border-color: #70d19a;
+}
+
+.quest-bar {
+  height: 10px;
+  border-radius: 999px;
+  background: #eee4d0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+}
+
+.quest-bar i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #ff7a2f, #ffd500, #00b060);
+  transition: width 0.25s ease;
+}
+
+.skin-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.skin-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 98px;
+  padding: 12px 10px;
+  border-radius: 18px;
+  border: 2.5px solid var(--line);
+  background: #fffdf8;
+  color: var(--ink);
+  font-size: 14.5px;
+  font-weight: 800;
+  text-align: center;
+  box-shadow: 0 4px 0 var(--line);
+}
+
+.skin-card[aria-pressed="true"],
+.skin-card.selected {
+  border-color: var(--blue-dark);
+  background: #eaf2ff;
+  color: var(--blue-dark);
+  box-shadow: 0 4px 0 #9ec2ff;
+}
+
+.skin-card.locked {
+  opacity: 0.65;
+  background: #f3efe7;
+}
+
+.skin-card:disabled {
+  cursor: default;
+}
+
+.skin-unlock-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 10px 12px;
+  min-height: 46px;
+  border-radius: 14px;
+  border: 2px dashed #d6c8ad;
+  background: #fffaf0;
+  font-size: 14px;
+  font-weight: 700;
+  color: #5c4b2c;
+  cursor: pointer;
+}
+
+.skin-unlock-toggle input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--blue);
+  flex: none;
+}
+
+/* Responsive polish cho tính năng mới */
+@media (max-width: 860px) {
+  body.kids-focus main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  body.kids-focus .stage .fig {
+    height: clamp(330px, 52vh, 480px);
+  }
+}
+
+@media (max-width: 540px) {
+  .mascot-bar {
+    padding: 8px 11px;
+    gap: 8px;
+  }
+  .mascot-text {
+    font-size: 14px;
+  }
+  .ctl .swipe-btn,
+  .ctl .rescue-btn {
+    flex: 1 1 calc(50% - 4px);
+    justify-content: center;
+  }
+  body.kids-focus #ctl #bPlay,
+  body.kids-focus #ctl #bNext,
+  body.kids-focus #ctl #bPrev {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0 12px;
+    font-size: 15.5px;
+  }
+  .scan-viewport {
+    width: min(280px, 100%);
+  }
+  .scan-preview {
+    grid-template-columns: repeat(3, 44px);
+  }
+  .scan-preview > * {
+    width: 44px;
+    height: 44px;
+  }
+  .rescue-btns {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .skin-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .practice-actions button {
+    flex: 1 1 100%;
+  }
+}

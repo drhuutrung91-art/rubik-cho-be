@@ -19,6 +19,33 @@ export const STATIC_CLIPS = {
   wizard_intro: 'Bé ơi, con nhìn khối Rubik của mình rồi chọn hình giống nhất nhé!',
 };
 
+/**
+ * Lời động viên & hướng dẫn mới cho các tính năng nâng cấp (đọc qua Web Speech API vi-VN).
+ * Tách riêng khỏi STATIC_CLIPS để giữ nguyên 154 file MP3 cache trong public/audio/.
+ */
+export const EXTRA_SPEECH_LINES = {
+  swipe_on: 'Bé thử đặt tay lên khối Rubik rồi vuốt nhẹ theo mũi tên vàng nhé!',
+  swipe_off: 'Đã tắt chế độ tự vuốt. Giờ bé kéo nhẹ để xoay xem quanh khối nha!',
+  swipe_ok: 'Giỏi quá bé ơi! Bé vuốt đúng hướng rồi!',
+  swipe_oops: 'Ối nhầm hướng một xíu thôi! Bé nhìn mũi tên vàng rồi vuốt lại nha!',
+  swipe_done: 'Tuyệt vời quá! Bé đã tự vuốt xong cả tình huống này rồi!',
+  focus_on: 'Chế độ Bé tự học đã bật! Màn hình gọn gàng hơn để bé tập trung nhé!',
+  focus_off: 'Đã hiện lại đầy đủ các nút cho bé và ba mẹ nhé!',
+  practice_ready: 'Bài luyện tập sẵn sàng rồi! Bé thử tự xoay hoàn thành bước này nha!',
+  practice_win: 'Hoan hô bé siêu quá! Con đã tự hoàn thành bước này rồi!',
+  practice_solve: 'Mình đã tìm ra cách giải rồi nè bé! Bé xem từng nước rồi làm theo nhé!',
+  rescue_open: 'Đừng lo nha bé! Con bấm các nước vừa lỡ xoay để mình chỉ cách quay lại nhé!',
+  rescue_apply: 'Mình đang xoay ngược lại để cứu khối cho bé đây!',
+  rescue_done: 'Đã gỡ xong rồi! Khối về đúng chỗ cũ, mình tiếp tục nha bé!',
+  scan_open: 'Bé đưa từng mặt khối Rubik vào khung vuông rồi bấm chụp nhé!',
+  scan_fail: 'Chưa mở được camera lúc này. Bé tô màu bằng tay vẫn siêu vui nha!',
+  scan_ready: 'Quét đủ sáu mặt rồi! Bé bấm nút Tô vào Khối của bé nhé!',
+  scan_applied: 'Đã tô xong sáu mặt từ camera! Bé kiểm tra lại rồi bấm chỉ giải nha!',
+  quest_done: 'Hoan hô! Bé vừa hoàn thành một nhiệm vụ vui hôm nay rồi!',
+  streak_up: 'Tuyệt vời quá bé ơi! Bé đã hoàn thành cả ba nhiệm vụ và tăng chuỗi ngày chăm chỉ rồi!',
+  skin_changed: 'Khối Rubik vừa thay bộ áo mới xinh quá nè bé!',
+};
+
 const NOTATION_RULES = [
   [/\b3x3\b/gi, 'ba nhân ba'],
   [/(?<![\p{L}\p{N}])R['’]/gu, 'Rờ phẩy'],

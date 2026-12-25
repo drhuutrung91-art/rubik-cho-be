@@ -21,6 +21,9 @@
     </div>
     <div class="top-actions">
       <div class="star-pill" aria-live="polite" title="Số ngôi sao bé đã sưu tầm">⭐ <span id="starCount">0/14</span></div>
+      <button type="button" class="chip-btn" id="bKidsFocus" aria-pressed="false">🐣 Bé tự học</button>
+      <button type="button" class="chip-btn" id="bDaily" title="Nhiệm vụ hằng ngày &amp; bộ áo khối Rubik">🔥 <span id="streakCount">0</span></button>
+      <button type="button" class="chip-btn" id="bParentSettings" aria-pressed="false">⚙️ Ba mẹ chọn</button>
       <button type="button" class="chip-btn" id="bSound" aria-pressed="true">🔊 Âm thanh</button>
       <button type="button" class="chip-btn" id="bSpeech" aria-pressed="true">🗣️ Giọng đọc: BẬT</button>
       <button type="button" class="chip-btn" id="bParent">👨‍👩‍👧 Phụ huynh</button>
@@ -50,6 +53,10 @@
 
   <main>
     <section class="stage" aria-label="Khối Rubik 3D mô phỏng">
+      <div class="mascot-bar" id="mascotBar" aria-live="polite">
+        <span class="mascot-face" id="mascotFace" aria-hidden="true">🐣</span>
+        <p class="mascot-text" id="mascotText">Chào bé! Cùng xoay khối Rubik thật vui nhé!</p>
+      </div>
       <div class="fig" id="fig">
         <div class="load" id="load">Đang mở hộp khối Rubik 3D…</div>
         <div class="cur" id="cur" aria-live="polite"></div>
@@ -62,11 +69,15 @@
         <div class="drag-hint">👆 Kéo nhẹ để xoay xem quanh khối</div>
       </div>
 
+      <div class="swipe-status" id="swipeStatus" hidden aria-live="polite"></div>
+
       <div class="ctl" id="ctl">
         <button type="button" id="bStart" title="Quay lại đầu tình huống">⟲ Làm lại</button>
         <button type="button" id="bPrev" title="Lùi một nước">‹ Lùi</button>
         <button type="button" id="bPlay" class="play" title="Chạy từng bước rồi dừng (hoặc chạy liên tục)">▶ Chạy</button>
         <button type="button" id="bNext" title="Tới một nước">Tới ›</button>
+        <button type="button" id="bSwipePractice" class="swipe-btn" aria-pressed="false" title="Bé tự vuốt trên khối 3D để xoay theo mũi tên">✋ Bé tự vuốt</button>
+        <button type="button" id="bRescue" class="rescue-btn" title="Lỡ xoay nhầm? Bấm để quay lại đúng nhé">🆘 Lỡ xoay nhầm</button>
         <div class="play-mode" id="playModeBar" role="group" aria-label="Chế độ nút Chạy">
           <button type="button" data-pm="step" aria-pressed="true" title="Mỗi lần bấm Chạy xoay 1 thao tác rồi dừng lại hướng dẫn">⏸ Từng bước</button>
           <button type="button" data-pm="auto" aria-pressed="false" title="Tự động chạy liền mạch đến hết">⏩ Liên tục</button>
@@ -93,6 +104,17 @@
         <div class="cases" id="tCases"></div>
 
         <div id="stepGuideBox" aria-live="polite"></div>
+
+        <button type="button" class="practice-launch-btn" id="bStepPractice">🎲 Luyện riêng bước này</button>
+        <div id="practiceBox" class="practice-box" hidden>
+          <p class="practice-goal" id="practiceGoal"></p>
+          <p class="practice-msg" id="practiceMsg" role="status" aria-live="polite"></p>
+          <div class="practice-actions">
+            <button type="button" id="bPracticeNew">🎲 Đổi bài khác</button>
+            <button type="button" id="bPracticeSolve">🧭 Xem cách giải</button>
+            <button type="button" id="bPracticeExit">↩️ Về bài học</button>
+          </div>
+        </div>
 
         <h3>Các nước xoay — bấm “▶ Chạy” để xoay từng thao tác &amp; dừng nghe hướng dẫn</h3>
         <div class="seq" id="tSeq" aria-live="polite"></div>
@@ -127,6 +149,7 @@
 
         <div class="row">
           <button type="button" class="go" id="mCheck">✅ Kiểm tra khối</button>
+          <button type="button" class="scan-btn" id="mScan">📷 Quét bằng camera</button>
           <button type="button" class="solve-btn" id="mSolve">🧭 Chỉ bé giải khối này từng bước!</button>
           <button type="button" id="mClear">🧹 Xóa tô lại</button>
           <button type="button" id="mSolved">✨ Khối đã giải</button>
@@ -149,6 +172,78 @@
       <p style="margin:8px 0 0;color:var(--mute);font-size:15px;">Mỗi ngày chỉ cần 10–15 phút vui vẻ, đừng ép bé nhớ công thức khô khan. Khi bé thấy vui và hào hứng thì bé nhớ cực nhanh!</p>
       <div class="pguide-list" id="parentList"></div>
       <button type="button" class="danger-btn" id="bResetStars">🗑️ Xóa sao để bé chơi lại từ đầu</button>
+    </div>
+  </div>
+
+  <!-- Modal cứu hộ khi bé lỡ xoay nhầm -->
+  <div class="modal-bg" id="rescueModal" hidden role="dialog" aria-modal="true" aria-labelledby="rescueTitle">
+    <div class="modal-card rescue-card">
+      <div class="modal-head">
+        <h2 id="rescueTitle">🆘 Cứu hộ khi bé lỡ xoay nhầm</h2>
+        <button type="button" class="modal-close" id="closeRescue" aria-label="Đóng">✕</button>
+      </div>
+      <p class="modal-lead">Bé chọn các mặt con vừa lỡ xoay nhé, app sẽ chỉ ngay đường quay ngược lại cho đúng!</p>
+      <div class="rescue-btns" id="rescueBtns"></div>
+      <div class="rescue-picked-wrap">
+        <strong class="rescue-lbl">Nước bé vừa lỡ xoay:</strong>
+        <div class="rescue-picked" id="rescuePicked"></div>
+      </div>
+      <div class="rescue-undo-wrap">
+        <strong class="rescue-lbl">Cách xoay ngược để cứu khối:</strong>
+        <div class="rescue-undo" id="rescueUndo"></div>
+      </div>
+      <div class="row">
+        <button type="button" id="bRescueClear">🧹 Xóa chọn lại</button>
+        <button type="button" class="go" id="bRescueApply">↩️ Áp dụng cách cứu</button>
+        <button type="button" id="bRescueToMine">🎨 Sang Khối của bé</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal quét khối Rubik bằng camera -->
+  <div class="modal-bg" id="scanModal" hidden role="dialog" aria-modal="true" aria-labelledby="scanTitle">
+    <div class="modal-card scan-card">
+      <div class="modal-head">
+        <h2 id="scanTitle">📷 Quét khối Rubik của bé</h2>
+        <button type="button" class="modal-close" id="closeScan" aria-label="Đóng">✕</button>
+      </div>
+      <div class="scan-steps" id="scanSteps"></div>
+      <p class="scan-hint" id="scanHint">Bé đưa một mặt khối Rubik vào khung vuông 3×3 thật ngay ngắn nhé!</p>
+      <div class="scan-viewport">
+        <video id="scanVideo" autoplay playsinline muted></video>
+        <div class="scan-guide-grid" aria-hidden="true">
+          <span></span><span></span><span></span>
+          <span></span><span></span><span></span>
+          <span></span><span></span><span></span>
+        </div>
+      </div>
+      <canvas id="scanCanvas" hidden></canvas>
+      <div class="scan-preview" id="scanPreview" aria-label="Xem trước 9 màu vừa quét"></div>
+      <p class="scan-msg" id="scanMsg" role="status" aria-live="polite"></p>
+      <div class="row">
+        <button type="button" class="go" id="bScanSnap">📸 Chụp mặt này</button>
+        <button type="button" id="bScanRetry">🔄 Chụp lại</button>
+        <button type="button" class="solve-btn" id="bScanApply">✅ Tô vào Khối của bé</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal nhiệm vụ hằng ngày &amp; bộ áo khối Rubik -->
+  <div class="modal-bg" id="dailyModal" hidden role="dialog" aria-modal="true" aria-labelledby="dailyTitle">
+    <div class="modal-card daily-card">
+      <div class="modal-head">
+        <h2 id="dailyTitle">🔥 Hành trình mỗi ngày &amp; Bộ áo</h2>
+        <button type="button" class="modal-close" id="closeDaily" aria-label="Đóng">✕</button>
+      </div>
+      <div class="daily-streak-box" id="dailyStreakBox"></div>
+      <h3 class="daily-subhead">Nhiệm vụ vui hôm nay</h3>
+      <div class="daily-quest-list" id="dailyQuestList"></div>
+      <h3 class="daily-subhead">Chọn bộ áo mới cho khối Rubik</h3>
+      <div class="skin-grid" id="skinGrid"></div>
+      <label class="skin-unlock-toggle">
+        <input type="checkbox" id="skinUnlockAll">
+        <span>Ba mẹ mở khóa sẵn tất cả bộ áo cho bé</span>
+      </label>
     </div>
   </div>
 

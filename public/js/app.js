@@ -2,7 +2,7 @@
  * Ứng dụng chính: kết nối giao diện bé 7 tuổi, khối Rubik 3D,
  * 2 phương pháp học (8-3-5-5 "Cổng Thang Máy" & 7 Bước chuẩn),
  * trình tìm bước bằng hình, 3 kiểu ký hiệu, bộ tự giải từng bước cho Khối của bé,
- * mini-game luyện nhịp và bảng sao thưởng.
+ * mini-game luyện nhịp, bảng sao thưởng và 8 nâng cấp tương tác thân thiện cho bé.
  */
 import {
   COL,
@@ -54,9 +54,26 @@ import {
   speakVi,
   stopSpeech,
 } from './audio-fx.js';
-import { STATIC_CLIPS, moveClipId } from './speech-text.js';
+import { EXTRA_SPEECH_LINES, STATIC_CLIPS, moveClipId } from './speech-text.js';
 import { Rubik3D } from './cube-3d.js';
 import { MiniGameController } from './mini-game.js';
+import { computeSpotlight, generateStepPractice } from './step-practice.js';
+import { RESCUE_MOVES, computeRescueUndo } from './rescue-helper.js';
+import {
+  CameraScanner,
+  SCAN_INSTRUCTIONS,
+  SCAN_ORDER,
+  classifyScannedGrid,
+} from './camera-scan.js';
+import {
+  CUBE_SKINS,
+  getDailyQuestsForDate,
+  getTodayKey,
+  isSkinUnlocked,
+  loadDailyState,
+  recordQuestEvent,
+  saveDailyState,
+} from './daily-quests.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (t) =>
@@ -71,10 +88,12 @@ const STORAGE_SPEECH = 'rubik-kids-speech';
 const STORAGE_METHOD = 'rubik-kids-method';
 const STORAGE_STYLE = 'rubik-kids-style';
 const STORAGE_PLAYMODE = 'rubik-kids-playmode';
+const STORAGE_FOCUS = 'rubik-kids-focus';
 
 const ALLOWED_METHODS = ['8355', '7step', 'wizard', 'conventions'];
 const LEARN_METHODS = ['8355', '7step'];
 const PLAY_MODES = ['step', 'auto'];
+const PRACTICE_STEP_IDS = new Set(['1', '2', '3', '4', '5', '6', '7', 'e1', 'e2', 'e3', 'e4']);
 const ALL_STAR_IDS = [...new Set([...STAR_IDS_8355, ...STAR_IDS])];
 
 const gameStep = STEPS.find((s) => s.id === 'game' || s.mode === 'game');
@@ -159,7 +178,250 @@ let stepPaused = false;
 let lastGuideSpeech = '';
 let lastConvNote = 'Chạm bất kỳ nút xoay nào bên dưới để xem khối 3D xoay trực tiếp ngay bên cạnh!';
 
+let dailyState = loadDailyState(typeof localStorage !== 'undefined' ? localStorage : null, getTodayKey());
+let kidsFocusOn = false;
+try {
+  kidsFocusOn = localStorage.getItem(STORAGE_FOCUS) === '1';
+} catch {}
+let parentToolbarOpen = false;
+let swipePracticeOn = false;
+let swipeHalfMove = '';
+let practice = null;
+let practiceRunId = 0;
+let practiceTimer = 0;
+let rescueTokens = [];
+let rescueApplying = false;
+let rescueRunId = 0;
+
+const scanner = new CameraScanner();
+let scanFaceIdx = 0;
+let scanCaptured = {};
+let scanClassified = null;
+let scanSessionId = 0;
+
 const confettiCanvas = $('confetti');
+
+function countEarnedStars() {
+  return ALL_STAR_IDS.filter((id) => stars.has(id)).length;
+}
+
+function getActiveSkin() {
+  return CUBE_SKINS[dailyState.selectedSkin] || CUBE_SKINS.classic;
+}
+
+function getActivePalette() {
+  const skin = getActiveSkin();
+  return skin && skin.palette ? skin.palette : PAL;
+}
+
+function setMascot(face, text) {
+  const faceEl = $('mascotFace');
+  const textEl = $('mascotText');
+  if (faceEl && face) faceEl.textContent = face;
+  if (textEl && typeof text === 'string') textEl.textContent = text;
+}
+
+function setSwipeStatus(text, tone = '') {
+  const el = $('swipeStatus');
+  if (!el) return;
+  if (!swipePracticeOn && !text) {
+    el.hidden = true;
+    el.className = 'swipe-status';
+    el.textContent = '';
+    return;
+  }
+  el.hidden = !text;
+  el.className = `swipe-status${tone ? ` ${tone}` : ''}`;
+  el.textContent = text;
+}
+
+function syncPracticeLauncher() {
+  const btn = $('bStepPractice');
+  if (!btn) return;
+  const canPractice =
+    !isPanelSpecial() &&
+    !!step &&
+    !step.free &&
+    step.mode !== 'game' &&
+    PRACTICE_STEP_IDS.has(String(step.id)) &&
+    !(practice && practice.active);
+  btn.hidden = !canPractice;
+}
+
+function syncSpotlight(activeMove = '') {
+  if (isPanelSpecial() || !step || step.free || step.mode === 'game') {
+    cube.setSpotlight(null, null);
+    return;
+  }
+  const targetStep =
+    practice && practice.active
+      ? { id: practice.stepId, demo: false, free: false, mode: '' }
+      : step;
+  const spot = computeSpotlight(state, targetStep, activeMove || '');
+  cube.setSpotlight(spot.piecePos, spot.homePos);
+}
+
+function cancelRescueApply() {
+  rescueRunId++;
+  rescueApplying = false;
+}
+
+function refreshDailyIfRolledOver() {
+  const today = getTodayKey();
+  if (dailyState.dateKey !== today) {
+    dailyState = loadDailyState(typeof localStorage !== 'undefined' ? localStorage : null, today);
+  }
+}
+
+function updateStreakBadge() {
+  refreshDailyIfRolledOver();
+  const el = $('streakCount');
+  if (el) el.textContent = String(dailyState.streak || 0);
+}
+
+function trackDailyEvent(eventType, amount = 1) {
+  refreshDailyIfRolledOver();
+  const prevDone = new Set(dailyState.completedQuestIds || []);
+  const prevStreak = dailyState.streak || 0;
+  dailyState = recordQuestEvent(dailyState, eventType, amount, getTodayKey());
+  try {
+    saveDailyState(localStorage, dailyState);
+  } catch {}
+  updateStreakBadge();
+
+  if (dailyState.streak > prevStreak) {
+    playFanfare();
+    launchConfetti(confettiCanvas);
+    setMascot(
+      '🔥',
+      `Tuyệt vời quá bé ơi! Con đạt chuỗi ${dailyState.streak} ngày chăm chỉ rồi!`
+    );
+    if (isSpeechEnabled()) speakVi(EXTRA_SPEECH_LINES.streak_up);
+  } else if ((dailyState.completedQuestIds || []).length > prevDone.size) {
+    playStepDing();
+    setMascot('🎉', 'Hoan hô! Bé vừa hoàn thành một nhiệm vụ vui hôm nay rồi!');
+    if (isSpeechEnabled()) speakVi(EXTRA_SPEECH_LINES.quest_done);
+  }
+
+  const modal = $('dailyModal');
+  if (modal && !modal.hidden) renderDailyModal();
+}
+
+function applySkin(skinId, announce = false) {
+  const skinDef = CUBE_SKINS[skinId] || CUBE_SKINS.classic;
+  const stageEl = document.querySelector('.stage');
+  if (stageEl) {
+    stageEl.classList.remove(...Object.values(CUBE_SKINS).map((s) => s.stageClass));
+    stageEl.classList.add(skinDef.stageClass);
+  }
+  cube.setSkin(skinDef);
+  if (step && step.free) {
+    renderNet();
+    if (mineGuide) renderMineGuide();
+  } else if (currentMethod === 'conventions') {
+    renderConventions();
+  } else if (!isPanelSpecial() && step && step.mode !== 'game' && cas) {
+    update({ skipMascot: true });
+  }
+  if (announce) {
+    setMascot('✨', `Khối Rubik đã thay bộ áo ${skinDef.name} rồi nè bé!`);
+    if (isSpeechEnabled()) speakVi(EXTRA_SPEECH_LINES.skin_changed);
+  }
+}
+
+function applyFocusMode(on, announce = false) {
+  kidsFocusOn = Boolean(on);
+  document.body.classList.toggle('kids-focus', kidsFocusOn);
+  const btn = $('bKidsFocus');
+  if (btn) {
+    btn.setAttribute('aria-pressed', String(kidsFocusOn));
+    btn.textContent = kidsFocusOn ? '🐣 Bé tự học: BẬT' : '🐣 Bé tự học';
+  }
+  if (!kidsFocusOn) {
+    parentToolbarOpen = false;
+    const tb = document.querySelector('.mode-toolbar');
+    if (tb) tb.classList.remove('parent-open');
+    const pBtn = $('bParentSettings');
+    if (pBtn) pBtn.setAttribute('aria-pressed', 'false');
+  }
+  try {
+    localStorage.setItem(STORAGE_FOCUS, kidsFocusOn ? '1' : '0');
+  } catch {}
+  if (announce) {
+    setMascot(
+      kidsFocusOn ? '🐣' : '🌟',
+      kidsFocusOn
+        ? 'Đã bật chế độ Bé tự học — màn hình thật gọn gàng!'
+        : 'Đã hiện lại đầy đủ các nút cho bé và ba mẹ nhé!'
+    );
+    if (isSpeechEnabled()) {
+      speakVi(kidsFocusOn ? EXTRA_SPEECH_LINES.focus_on : EXTRA_SPEECH_LINES.focus_off);
+    }
+  }
+}
+
+function cancelPracticeSolve() {
+  practiceRunId++;
+  if (practiceTimer) {
+    clearTimeout(practiceTimer);
+    practiceTimer = 0;
+  }
+  if (practice) practice.solving = false;
+}
+
+function syncLessonControlsForPractice() {
+  const inPractice = !!(practice && practice.active);
+  const bPlay = $('bPlay');
+  const bNext = $('bNext');
+  const bPrev = $('bPrev');
+  if (bPlay) bPlay.disabled = inPractice;
+  if (bNext) bNext.disabled = inPractice || idx >= flat.length;
+  if (bPrev) bPrev.disabled = inPractice || idx === 0;
+}
+
+function guardPracticeNav() {
+  if (!(practice && practice.active)) return false;
+  setMascot('🎲', "Bé đang luyện riêng — bấm 'Về bài học' để quay lại xem các bước nhé!");
+  return true;
+}
+
+const BASE_ORIENTS = ['', 'z2', 'x', "x'", 'z', "z'"];
+const Y_ORIENTS = ['', 'y', "y'", 'y2'];
+
+function centerColorAt(st, n) {
+  const hit = st.find(
+    (t) =>
+      t.p[0] === n[0] &&
+      t.p[1] === n[1] &&
+      t.p[2] === n[2] &&
+      t.n[0] === n[0] &&
+      t.n[1] === n[1] &&
+      t.n[2] === n[2]
+  );
+  return hit ? hit.c : '';
+}
+
+function orientMovesToStandard(st) {
+  if (centerColorAt(st, [0, 1, 0]) === 'Y' && centerColorAt(st, [0, 0, 1]) === 'G') {
+    return [];
+  }
+  const candidates = [];
+  for (const base of BASE_ORIENTS) {
+    for (const y of Y_ORIENTS) {
+      const seq = [base, y].filter(Boolean).join(' ');
+      const list = seq ? seq.split(/\s+/) : [];
+      candidates.push({ seq, list });
+    }
+  }
+  candidates.sort((a, b) => a.list.length - b.list.length);
+  for (const cand of candidates) {
+    const test = cand.seq ? apply(cloneState(st), cand.seq) : st;
+    if (centerColorAt(test, [0, 1, 0]) === 'Y' && centerColorAt(test, [0, 0, 1]) === 'G') {
+      return cand.list;
+    }
+  }
+  return [];
+}
 
 function activeSteps(method = currentMethod) {
   const target = LEARN_METHODS.includes(method) ? method : lastLearnMethod;
@@ -173,11 +435,11 @@ function saveStars() {
 }
 
 function updateStarCounter() {
-  const count = ALL_STAR_IDS.filter((id) => stars.has(id)).length;
+  const count = countEarnedStars();
   $('starCount').textContent = `${count}/${ALL_STAR_IDS.length}`;
 }
 
-function awardStar(id, showVictory = false) {
+function awardStar(id, showVictory = false, fromUserClick = false) {
   const isNew = !stars.has(id);
   stars.add(id);
   saveStars();
@@ -191,6 +453,11 @@ function awardStar(id, showVictory = false) {
     if (!isWin) {
       speakClip('star_earned', STATIC_CLIPS.star_earned);
     }
+    if (fromUserClick && id !== 'game') {
+      trackDailyEvent('case', 1);
+    }
+    const dailyModal = $('dailyModal');
+    if (dailyModal && !dailyModal.hidden) renderDailyModal();
   }
   if (isWin) {
     openVictoryModal();
@@ -228,7 +495,7 @@ function setMoveBanner(move, tok, stepNum, totalNum) {
     setDirCue('', '', '');
     return;
   }
-  const b = formatBanner(move, tok, stepNum, totalNum, displayMode, PAL);
+  const b = formatBanner(move, tok, stepNum, totalNum, displayMode, getActivePalette());
   renderCurBadge(b.badge, b.subtitle, b.faceColor);
   const cueLabel = b.badge.startsWith(b.arrowDir)
     ? b.badge.slice(b.arrowDir.length).trim()
@@ -243,7 +510,7 @@ function setBanner(move, subText) {
     return;
   }
   if (MOVE_INFO[move]) {
-    const b = formatBanner(move, move, null, null, displayMode, PAL);
+    const b = formatBanner(move, move, null, null, displayMode, getActivePalette());
     const subtitle = subText || b.subtitle;
     renderCurBadge(b.badge, subtitle, b.faceColor);
     const cueLabel = b.badge.startsWith(b.arrowDir)
@@ -260,10 +527,13 @@ const isPanelSpecial = () => currentMethod === 'wizard' || currentMethod === 'co
 
 const cube = new Rubik3D($('fig'), $('load'), {
   getState: () => state,
-  getPalette: () => PAL,
+  getPalette: () => getActivePalette(),
   getMask: () => (isPanelSpecial() || step.free || step.mode === 'game' ? 0 : step.mask),
   getGreyOn: () => greyOn,
   getSpeed: () => speed,
+  isSwipeEnabled: () =>
+    swipePracticeOn && !playing && !rescueApplying && !(mineGuide && mineGuide.playing),
+  onSwipeMove: (move) => handleSwipeMove(move),
 });
 
 const game = new MiniGameController($('gameView'), {
@@ -273,12 +543,27 @@ const game = new MiniGameController($('gameView'), {
     state = s;
     cube.paint();
   },
-  animMove: (m, done) => cube.animMove(m, done),
+  animMove: (m, done) => {
+    if (game && game.active && game.tab === 'rhythm') {
+      trackDailyEvent('swipe', 1);
+    }
+    cube.animMove(m, done);
+  },
   setHighlight: (m) => cube.highlightMove(m),
   setBanner,
   playClick,
-  playStepDing,
-  playFanfare,
+  playStepDing: () => {
+    playStepDing();
+    if (game && game.active && game.tab === 'quiz') {
+      trackDailyEvent('quiz', 1);
+    }
+  },
+  playFanfare: () => {
+    playFanfare();
+    if (game && game.active && game.tab === 'quiz') {
+      trackDailyEvent('quiz', 1);
+    }
+  },
   playOops,
   confetti: () => launchConfetti(confettiCanvas),
   speak: (t) => speakVi(t),
@@ -332,6 +617,8 @@ function stopPlaying() {
   playing = false;
   playRunId++;
   clearPlayTimer();
+  cancelPracticeSolve();
+  cancelRescueApply();
   stopMineGuidePlayback();
   stopSpeech();
 }
@@ -612,12 +899,15 @@ function renderWizard() {
 }
 
 function openWizard(speakIntro = true) {
+  exitStepPractice(false);
+  cancelRescueApply();
   if (currentMethod !== 'wizard' && step && step.free) saveMine();
   if (step && step.mode === 'game') game.exit();
   closeMineGuide(false);
   stopPlaying();
   cube.flush();
   cube.highlightMove('');
+  cube.setSpotlight(null, null);
   currentMethod = 'wizard';
   wizardHistory = ['start'];
   try {
@@ -627,6 +917,8 @@ function openWizard(speakIntro = true) {
   syncModeBars();
   renderTabs();
   renderStarBtn();
+  syncPracticeLauncher();
+  setSwipeStatus('', '');
 
   $('tTitle').textContent = '🧭 Tìm Bước Bằng Hình';
   $('tGoal').textContent =
@@ -644,6 +936,7 @@ function openWizard(speakIntro = true) {
   $('convView').hidden = true;
   $('wizardView').hidden = false;
   setBanner('', '');
+  setMascot('🧭', 'Bé nhìn khối Rubik trên tay rồi chọn hình giống nhất nhé!');
   renderWizard();
   cube.paint();
 
@@ -653,6 +946,7 @@ function openWizard(speakIntro = true) {
 }
 
 function renderConventions() {
+  const activePal = getActivePalette();
   const piecesHtml = PIECE_TYPES.map(
     (p) => `<div class="conv-piece">
       ${p.svg}
@@ -664,7 +958,7 @@ function renderConventions() {
 
   const holdHtml = HOLD_FACES.map(
     (h) => `<div class="conv-hold-item">
-      <span class="conv-swatch" style="background:${PAL[h.code] || STD[h.code]}" aria-hidden="true"></span>
+      <span class="conv-swatch" style="background:${activePal[h.code] || STD[h.code]}" aria-hidden="true"></span>
       <div>
         <strong>${h.emoji} ${esc(h.label)}</strong>
         <small>${esc(h.colorName)} · ${esc(h.tip)}</small>
@@ -695,7 +989,7 @@ function renderConventions() {
       .join('');
     return `<div class="conv-face-row">
       <div class="conv-face-head">
-        <span class="conv-face-dot" style="background:${PAL[row.colorCode] || STD[row.colorCode]}" aria-hidden="true"></span>
+        <span class="conv-face-dot" style="background:${activePal[row.colorCode] || STD[row.colorCode]}" aria-hidden="true"></span>
         <strong>${esc(row.title)}</strong>
         <span>${esc(row.hint)}</span>
       </div>
@@ -750,12 +1044,15 @@ function renderConventions() {
 }
 
 function openConventions(speakIntro = true) {
+  exitStepPractice(false);
+  cancelRescueApply();
   if (!isPanelSpecial() && step && step.free) saveMine();
   if (step && step.mode === 'game') game.exit();
   closeMineGuide(false);
   stopPlaying();
   cube.flush();
   cube.highlightMove('');
+  cube.setSpotlight(null, null);
   state = solved();
   currentMethod = 'conventions';
   try {
@@ -765,6 +1062,8 @@ function openConventions(speakIntro = true) {
   syncModeBars();
   renderTabs();
   renderStarBtn();
+  syncPracticeLauncher();
+  setSwipeStatus('', '');
 
   $('tTitle').textContent = '📐 Quy Ước & Nguyên Tắc Xoay Rubik';
   $('tGoal').textContent =
@@ -782,6 +1081,7 @@ function openConventions(speakIntro = true) {
   $('wizardView').hidden = true;
   $('convView').hidden = false;
   setBanner('', '');
+  setMascot('📐', 'Chạm thử từng nút xoay để xem khối 3D quay ngay bên cạnh nha bé!');
   renderConventions();
   cube.paint();
 
@@ -794,12 +1094,16 @@ function openConventions(speakIntro = true) {
 }
 
 function selectStep(s, initialCaseIdx = 0) {
+  exitStepPractice(false);
+  cancelRescueApply();
+  swipeHalfMove = '';
   if (!isPanelSpecial() && step && step.free) saveMine();
   if (step && step.mode === 'game') game.exit();
   closeMineGuide(false);
   stopPlaying();
   cube.flush();
   cube.highlightMove('');
+  cube.setSpotlight(null, null);
 
   if (isPanelSpecial()) {
     currentMethod = lastLearnMethod;
@@ -836,6 +1140,7 @@ function selectStep(s, initialCaseIdx = 0) {
   $('optGrey').style.display = s.mask ? '' : 'none';
   setBanner('', '');
   renderStarBtn();
+  syncPracticeLauncher();
 
   if (isMine) {
     cas = null;
@@ -844,11 +1149,15 @@ function selectStep(s, initialCaseIdx = 0) {
     loadMine();
     cube.paint();
     renderNet();
+    setSwipeStatus('', '');
+    setMascot('🎨', 'Bé tô màu giống khối thật hoặc bấm “📷 Quét bằng camera” nhé!');
     return;
   }
   if (isGame) {
     cas = null;
     flat = [];
+    setSwipeStatus('', '');
+    setMascot('🎮', 'Chơi vui cùng nhịp Tay Phải P / Tay Trái T và Đố Vui nào bé!');
     game.enter();
     return;
   }
@@ -861,6 +1170,9 @@ function selectStep(s, initialCaseIdx = 0) {
 }
 
 function selectCase(i) {
+  exitStepPractice(false);
+  cancelRescueApply();
+  swipeHalfMove = '';
   stopPlaying();
   stopSpeech();
   lastSpokenSeg = -1;
@@ -890,12 +1202,15 @@ function selectCase(i) {
   update();
 }
 
-function update() {
-  if (!cas || isPanelSpecial()) return;
+function update(opts = {}) {
+  if (!cas || isPanelSpecial() || (practice && practice.active)) return;
+  const skipMascot = Boolean(opts && opts.skipMascot);
   const at = moving >= 0 ? moving : idx;
   const cur = flat[at];
   const curSeg = cur ? cur.si : -1;
   let ti = 0;
+
+  syncPracticeLauncher();
 
   const sgBox = $('stepGuideBox');
   if (sgBox) {
@@ -945,13 +1260,41 @@ function update() {
         ? '🏆 HOAN HÔ! Bé đã giải xong cả khối Rubik 3x3 rồi!'
         : '🎉 Giỏi quá! Bé đã xem xong tình huống này rồi!';
     cube.highlightMove('');
+    syncSpotlight('');
     setBanner('🎉', winStep ? 'Chiến thắng rồi!' : 'Hoàn thành tình huống!');
+    if (!skipMascot) {
+      setMascot(
+        winStep ? '🏆' : '🎉',
+        winStep
+          ? 'Hoan hô bé ơi! Con đã giải xong cả khối Rubik 3x3 rồi!'
+          : 'Giỏi quá! Bé bấm “🎲 Luyện riêng bước này” hoặc chọn tình huống mới nha!'
+      );
+    }
+    if (swipePracticeOn && !skipMascot) {
+      setSwipeStatus('🎉 Bé đã xong tình huống này! Bấm “⟲ Làm lại” để vuốt lại nhé!', 'ok');
+    }
   } else if (cur) {
     const activeM = moving >= 0 ? movingM : cur.m;
     setMoveBanner(activeM, cur.tok, at + 1, flat.length);
     cube.highlightMove(activeM);
+    syncSpotlight(activeM);
+    if (!skipMascot) {
+      if (swipePracticeOn) {
+        setMascot('🖐️', `Bé đặt tay lên khối và vuốt theo mũi tên: ${formatMoveShort(activeM, cur.tok)} nhé!`);
+        setSwipeStatus(
+          isWholeMove(activeM)
+            ? `Nước này xoay CẢ khối (${formatMoveShort(activeM)}) — bé bấm “Tới ›” nhé!`
+            : `✋ Bé vuốt theo mũi tên vàng: ${formatMoveShort(activeM, cur.tok)}`
+        );
+      } else if (stepPaused && !playing && moving < 0) {
+        setMascot('🐣', `Làm xong nước vừa rồi trên khối thật chưa bé? Tiếp theo: ${formatMoveShort(activeM, cur.tok)}!`);
+      } else {
+        setMascot('🐣', `${step.shortTitle || step.title}: sắp xoay ${formatMoveShort(activeM, cur.tok)}!`);
+      }
+    }
   } else {
     cube.highlightMove('');
+    syncSpotlight('');
     setBanner('', '');
   }
 
@@ -962,16 +1305,31 @@ function update() {
       : idx > 0 && playMode === 'step'
         ? `▶ Tiếp tục (${idx + 1}/${flat.length})`
         : '▶ Chạy';
-  $('bPrev').disabled = idx === 0;
-  $('bNext').disabled = idx >= flat.length;
+  syncLessonControlsForPractice();
+}
+
+function isWholeMove(m) {
+  return m === 'y' || m === "y'" || m === 'y2' || m === 'x' || m === "x'" || m === 'x2' || m === 'z' || m === "z'" || m === 'z2';
+}
+
+function rollbackSwipeHalf() {
+  if (!swipeHalfMove) return;
+  const invHalf = invM(swipeHalfMove);
+  swipeHalfMove = '';
+  cancelRescueApply();
+  cube.flush();
+  state = apply(state, invHalf);
+  cube.paint();
 }
 
 function next(cb, silent = false, silentSpeech = false) {
+  if (guardPracticeNav()) return;
   if (idx >= flat.length) {
     stopPlaying();
     update();
     return;
   }
+  rollbackSwipeHalf();
   const f = flat[idx];
   const m = f.m;
   movingM = m;
@@ -992,6 +1350,9 @@ function next(cb, silent = false, silentSpeech = false) {
         const doneId = solvedWin ? 'step7_done' : 'case_done';
         speakClip(doneId, STATIC_CLIPS[doneId]);
       }
+      if (!silent && !step.demo) {
+        trackDailyEvent('case', 1);
+      }
       if (solvedWin) {
         awardStar(step.id, true);
       }
@@ -1002,7 +1363,9 @@ function next(cb, silent = false, silentSpeech = false) {
 }
 
 function prev() {
+  if (guardPracticeNav()) return;
   if (idx <= 0) return;
+  rollbackSwipeHalf();
   idx--;
   moving = idx;
   stepPaused = false;
@@ -1016,7 +1379,9 @@ function prev() {
 }
 
 function jumpTo(targetIdx) {
+  if (guardPracticeNav()) return;
   if (!cas || targetIdx < 0 || targetIdx >= flat.length) return;
+  swipeHalfMove = '';
   stopPlaying();
   cube.flush();
   const sol = flat.map((f) => f.m).join(' ');
@@ -1074,6 +1439,7 @@ function playLoop() {
 }
 
 function togglePlay() {
+  if (guardPracticeNav()) return;
   if (!cas) return;
   if (playing) {
     stopPlaying();
@@ -1084,6 +1450,7 @@ function togglePlay() {
   if (idx >= flat.length) {
     selectCase(step.cases.indexOf(cas));
   }
+  rollbackSwipeHalf();
   if (playMode === 'step') {
     const myRun = ++playRunId;
     playing = true;
@@ -1126,6 +1493,7 @@ function renderPal() {
 }
 
 function renderNet() {
+  const activePal = getActivePalette();
   const out = [];
   for (const [f, fc, fr] of FACES) {
     const labelRow = fr === 0 ? 1 : fr * 3 + 1;
@@ -1138,7 +1506,7 @@ function renderNet() {
         const t = findSt(p, n);
         const ctr = r === 1 && c === 1;
         out.push(
-          `<button style="grid-column:${fc * 3 + c + 1};grid-row:${fr * 3 + r + 2};background:${t.c === 'X' ? GREY : PAL[t.c]}" data-f="${f}" data-r="${r}" data-c="${c}" class="${ctr ? 'ctr' : ''}" aria-label="Mặt ${f}, hàng ${r + 1}, cột ${c + 1}: ${t.c === 'X' ? 'chưa tô' : NAME[t.c]}"></button>`
+          `<button style="grid-column:${fc * 3 + c + 1};grid-row:${fr * 3 + r + 2};background:${t.c === 'X' ? GREY : activePal[t.c]}" data-f="${f}" data-r="${r}" data-c="${c}" class="${ctr ? 'ctr' : ''}" aria-label="Mặt ${f}, hàng ${r + 1}, cột ${c + 1}: ${t.c === 'X' ? 'chưa tô' : NAME[t.c]}"></button>`
         );
       }
     }
@@ -1151,7 +1519,7 @@ function renderNet() {
     Object.keys(STD)
       .map(
         (k) =>
-          `<span class="${cnt[k] === 9 ? 'ok' : ''}"><i style="background:${PAL[k]}"></i>${cnt[k] || 0}/9</span>`
+          `<span class="${cnt[k] === 9 ? 'ok' : ''}"><i style="background:${activePal[k]}"></i>${cnt[k] || 0}/9</span>`
       )
       .join('') + (cnt.X ? `<span class="miss">Chưa tô: ${cnt.X}</span>` : '');
 }
@@ -1354,11 +1722,15 @@ function renderMineGuide() {
 
   if (fin) {
     cube.highlightMove('');
+    cube.setSpotlight(null, null);
     setBanner('🏆', 'Giải xong khối của bé rồi!');
+    setMascot('🏆', 'Hoan hô! Khối Rubik của bé đã giải xong rồi!');
   } else if (cur) {
     const activeM = g.moving >= 0 ? g.movingM : cur.m;
     setMoveBanner(activeM, cur.tok, at + 1, g.flat.length);
     cube.highlightMove(activeM);
+    cube.setSpotlight(null, null);
+    setMascot('🧭', `${stg.title}: tiếp theo xoay ${formatMoveShort(activeM, cur.tok)} nhé!`);
   }
 }
 
@@ -1537,6 +1909,9 @@ $('pal').addEventListener('input', (e) => {
   } catch {}
   const b = i.closest('.sw').querySelector('button');
   b.style.background = i.value;
+  if (getActiveSkin().palette) {
+    showMsg(true, 'Đã lưu màu riêng! Bé chọn bộ áo “🎲 Cổ điển” trong 🔥 để thấy màu vừa chỉnh nhé.');
+  }
   cube.paint();
   renderNet();
   if (mineGuide) renderMineGuide();
@@ -1668,7 +2043,35 @@ $('mineGuide').addEventListener('click', (e) => {
 $('pad').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
+  const inPractice = !!(practice && practice.active);
   if (b.dataset.m) {
+    if (inPractice) {
+      if (practice.solved) {
+        playStepDing();
+        setPracticeMsg('🏆 Bé đã hoàn thành bài này rồi! Bấm “🎲 Đổi bài khác” nha!', 'ok');
+        return;
+      }
+      cancelPracticeSolve();
+      const tok = b.dataset.m;
+      const ms = moves(tok);
+      hist.push(ms);
+      playClick();
+      const k = formatKeycap(tok, displayMode);
+      setMoveBanner(ms[0] || tok, tok, null, null);
+      if (displayMode === 'kids' && (tok === 'P' || tok === 'T')) {
+        renderCurBadge(`${k.main} ${k.sub}`, 'Đang xoay theo nhịp');
+      }
+      cube.highlightMove(ms[0] || '');
+      ms.forEach((m, i) =>
+        cube.animMove(
+          m,
+          i === ms.length - 1
+            ? () => onPracticeMoveFinished(tok)
+            : null
+        )
+      );
+      return;
+    }
     closeMineGuide(false);
     const tok = b.dataset.m;
     const ms = moves(tok);
@@ -1699,6 +2102,21 @@ $('pad').addEventListener('click', (e) => {
   } else if (b.dataset.a === 'undo') {
     const ms = hist.pop();
     if (!ms) return;
+    if (inPractice) {
+      if (practice.solved) {
+        playStepDing();
+        setPracticeMsg('🏆 Bé đã hoàn thành bài này rồi! Bấm “🎲 Đổi bài khác” nha!', 'ok');
+        return;
+      }
+      cancelPracticeSolve();
+      const iv = ms.slice().reverse().map(invM);
+      playClick();
+      setBanner('↶', displayMode === 'kids' ? 'Đang quay lại bước trước' : `Quay lại: ${iv.join(' ')}`);
+      iv.forEach((m, i) =>
+        cube.animMove(m, i === iv.length - 1 ? () => onPracticeMoveFinished('↶', true) : null)
+      );
+      return;
+    }
     closeMineGuide(false);
     const iv = ms.slice().reverse().map(invM);
     playClick();
@@ -1715,6 +2133,10 @@ $('pad').addEventListener('click', (e) => {
       )
     );
   } else {
+    if (inPractice) {
+      startStepPractice(true);
+      return;
+    }
     closeMineGuide(false);
     cube.flush();
     let last = '';
@@ -1747,10 +2169,605 @@ $('pad').addEventListener('click', (e) => {
   }
 });
 
+/* ---------- 8 nâng cấp: Tự vuốt, Bé tự học, Luyện riêng, Cứu hộ, Quét camera, Nhiệm vụ & Skin ---------- */
+function toggleSwipePractice(forceVal) {
+  swipePracticeOn = typeof forceVal === 'boolean' ? forceVal : !swipePracticeOn;
+  if (!swipePracticeOn) rollbackSwipeHalf();
+  else swipeHalfMove = '';
+  const btn = $('bSwipePractice');
+  if (btn) btn.setAttribute('aria-pressed', String(swipePracticeOn));
+
+  if (swipePracticeOn) {
+    stopPlaying();
+    playClick();
+    if (practice && practice.active) {
+      setSwipeStatus('✋ Bé vuốt trực tiếp lên mặt khối 3D để tự xoay nhé!');
+      setMascot('🖐️', 'Chế độ tự vuốt đã bật! Bé vuốt nhẹ từng mặt khối nha!');
+    } else if (cas && idx < flat.length) {
+      const f = flat[idx];
+      cube.highlightMove(f.m);
+      syncSpotlight(f.m);
+      setSwipeStatus(
+        isWholeMove(f.m)
+          ? `Nước này xoay CẢ khối (${formatMoveShort(f.m)}) — bé bấm “Tới ›” nhé!`
+          : `✋ Bé vuốt theo mũi tên vàng: ${formatMoveShort(f.m, f.tok)}`
+      );
+      setMascot('🖐️', `Đặt tay lên mặt có mũi tên vàng rồi vuốt nhẹ nhé bé!`);
+    } else if (cas && idx >= flat.length) {
+      setSwipeStatus('🎉 Bé đã xong tình huống! Bấm “⟲ Làm lại” để vuốt lại từ đầu nhé!', 'ok');
+    } else {
+      setSwipeStatus('✋ Bé vuốt tự do lên khối Rubik 3D nhé!');
+    }
+    if (isSpeechEnabled()) speakVi(EXTRA_SPEECH_LINES.swipe_on);
+  } else {
+    playClick();
+    setSwipeStatus('', '');
+    if (!isPanelSpecial() && step && !step.free && step.mode !== 'game' && cas && !practice) {
+      update();
+    } else {
+      setMascot('🐣', 'Đã tắt tự vuốt — giờ bé kéo để xoay xem quanh khối nha!');
+    }
+    if (isSpeechEnabled()) speakVi(EXTRA_SPEECH_LINES.swipe_off);
+  }
+}
+
+function handleSwipeMove(move) {
+  if (!swipePracticeOn || !move || playing || rescueApplying) return;
+
+  // 1) Trong chế độ Luyện riêng từng bước
+  if (practice && practice.active) {
+    if (practice.solving) return;
+    if (practice.solved) {
+      playStepDing();
+      setSwipeStatus('🏆 Bé đã hoàn thành bài này rồi! Bấm “🎲 Đổi bài khác” nha!', 'ok');
+      return;
+    }
+    hist.push([move]);
+    playClick();
+    setMoveBanner(move, move, null, null);
+    trackDailyEvent('swipe', 1);
+    cube.animMove(move, () => onPracticeMoveFinished(move));
+    return;
+  }
+
+  // 2) Trong Khối của bé (xoay tự do)
+  if (step && step.free) {
+    closeMineGuide(false);
+    hist.push([move]);
+    playClick();
+    setMoveBanner(move, move, null, null);
+    trackDailyEvent('swipe', 1);
+    cube.animMove(move, () => {
+      saveMine();
+      renderNet();
+      if (validate(state).ok && isSolved(state)) {
+        playFanfare();
+        launchConfetti(confettiCanvas);
+        speakClip('mine_solved', STATIC_CLIPS.mine_solved);
+        showMsg(true, '🏆 Ôi giỏi quá! Bé đã tự vuốt hoàn thành cả khối Rubik!');
+        setMascot('🏆', 'Bé tự vuốt giải xong cả khối rồi! Siêu quá!');
+      }
+    });
+    return;
+  }
+
+  // 3) Trong bài học: đối chiếu nước xoay tiếp theo
+  if (!cas || isPanelSpecial() || (step && step.mode === 'game')) return;
+  if (idx >= flat.length) {
+    setSwipeStatus('🎉 Hết tình huống rồi! Bé bấm “⟲ Làm lại” để vuốt lại nhé!', 'ok');
+    return;
+  }
+
+  const f = flat[idx];
+  const expected = f.m;
+  if (isWholeMove(expected)) {
+    playOops();
+    setSwipeStatus(`Nước này xoay CẢ khối (${formatMoveShort(expected)}) — bé bấm “Tới ›” nhé!`, 'bad');
+    setMascot('🙃', 'Nước này xoay cả khối, bé bấm nút “Tới ›” để máy lật giúp nha!');
+    return;
+  }
+
+  // Hỗ trợ nước xoay nửa vòng (R2, U2, F2, ...) bằng 2 lần vuốt liên tiếp cùng mặt
+  if (expected.endsWith('2') && move[0] === expected[0] && (move === expected[0] || move === `${expected[0]}'`)) {
+    if (!swipeHalfMove) {
+      swipeHalfMove = move;
+      playStepDing();
+      trackDailyEvent('swipe', 1);
+      setMoveBanner(move, f.tok, idx + 1, flat.length);
+      setSwipeStatus(`👏 Được nửa vòng rồi! Bé vuốt ${formatMoveShort(move)} thêm 1 lần nữa nhé!`, 'ok');
+      setMascot('😄', 'Được nửa vòng rồi! Bé vuốt thêm một lần cùng hướng nữa nha!');
+      cube.animMove(move, () => {
+        cube.highlightMove(move);
+      });
+      return;
+    }
+    if (move === swipeHalfMove) {
+      swipeHalfMove = '';
+      movingM = move;
+      moving = idx;
+      idx++;
+      playStepDing();
+      trackDailyEvent('swipe', 1);
+      update({ skipMascot: true });
+      cube.animMove(move, () => {
+        moving = -1;
+        finishLessonSwipeStep();
+      });
+      return;
+    }
+    // Vuốt ngược lại nửa vòng đầu: đưa về trạng thái ban đầu của nước 2
+    swipeHalfMove = '';
+    playOops();
+    setSwipeStatus(`Ủa vừa xoay ngược lại rồi — bé vuốt lại ${formatMoveShort(expected, f.tok)} nhé!`, 'bad');
+    setMascot('😅', 'Không sao đâu bé! Mình xoay lại nửa vòng cho đúng hướng nha!');
+    cube.animMove(move, () => {
+      cube.highlightMove(expected);
+      syncSpotlight(expected);
+    });
+    return;
+  }
+
+  // Trường hợp nước đơn bình thường
+  if (move === expected) {
+    swipeHalfMove = '';
+    movingM = move;
+    moving = idx;
+    idx++;
+    playStepDing();
+    trackDailyEvent('swipe', 1);
+    update({ skipMascot: true });
+    cube.animMove(move, () => {
+      moving = -1;
+      finishLessonSwipeStep();
+    });
+    return;
+  }
+
+  // Vuốt nhầm hướng: nảy nhẹ vui vẻ, không làm đổi trạng thái khối
+  playOops();
+  cube.bounceWrongMove(move);
+  setSwipeStatus(`Ối nhầm hướng xíu thôi! Bé thử ${formatMoveShort(expected, f.tok)} nha!`, 'bad');
+  setMascot('😅', `Ối nhầm hướng xíu thôi! Bé nhìn mũi tên vàng và thử ${formatMoveShort(expected, f.tok)} nha!`);
+  if (isSpeechEnabled()) speakVi(EXTRA_SPEECH_LINES.swipe_oops);
+}
+
+function finishLessonSwipeStep() {
+  if (idx >= flat.length) {
+    update({ skipMascot: true });
+    const solvedWin = isFinishStep(step) && isSolved(state);
+    playFanfare();
+    launchConfetti(confettiCanvas);
+    if (!step.demo) trackDailyEvent('case', 1);
+    setSwipeStatus('🎉 Xuất sắc! Bé đã tự vuốt xong cả tình huống này!', 'ok');
+    setMascot('🏆', 'Hoan hô bé ơi! Con đã tự vuốt xong hết cả tình huống rồi!');
+    if (solvedWin) {
+      awardStar(step.id, true);
+    } else if (isSpeechEnabled()) {
+      speakVi(EXTRA_SPEECH_LINES.swipe_done);
+    }
+    return;
+  }
+  const nxt = flat[idx];
+  update({ skipMascot: true });
+  if (isWholeMove(nxt.m)) {
+    setSwipeStatus(`✅ Giỏi quá bé ơi! Nước tiếp theo xoay CẢ khối (${formatMoveShort(nxt.m)}) — bấm “Tới ›” nhé!`, 'ok');
+    setMascot('🤩', 'Giỏi quá bé ơi! Nước tiếp theo bé bấm nút “Tới ›” nhé!');
+  } else {
+    setSwipeStatus(`✅ Giỏi quá bé ơi! Tiếp theo: ${formatMoveShort(nxt.m, nxt.tok)}`, 'ok');
+    setMascot('🤩', `Giỏi quá bé ơi! Tiếp theo bé vuốt ${formatMoveShort(nxt.m, nxt.tok)} nha!`);
+  }
+  if (isSpeechEnabled()) speakVi(EXTRA_SPEECH_LINES.swipe_ok);
+}
+
+function setPracticeMsg(text, tone = '') {
+  const el = $('practiceMsg');
+  if (!el) return;
+  el.className = `practice-msg${tone ? ` ${tone}` : ''}`;
+  el.textContent = text;
+}
+
+function onPracticeMoveFinished(tok, isUndo = false) {
+  if (!practice || !practice.active || practice.solved) return;
+  if (!isUndo) practice.movesDone++;
+  if (practice.isStepDone(state)) {
+    practice.solved = true;
+    cube.highlightMove('');
+    syncSpotlight('');
+    playFanfare();
+    launchConfetti(confettiCanvas);
+    trackDailyEvent('quiz', 1);
+    setPracticeMsg(`🏆 Hoan hô! Bé tự hoàn thành sau ${practice.movesDone} nước xoay!`, 'ok');
+    setMascot('🏆', 'Bé siêu quá! Con đã tự giải xong bài luyện tập này rồi!');
+    setBanner('🏆', 'Xong bài luyện tập!');
+    if (isSpeechEnabled()) speakVi(EXTRA_SPEECH_LINES.practice_win);
+    return;
+  }
+  cube.highlightMove('');
+  syncSpotlight('');
+  setPracticeMsg(
+    isUndo
+      ? 'Đã quay lại 1 nước. Bé thử tiếp nhé!'
+      : `Đã xoay ${tok} (${practice.movesDone} nước) — cố lên bé sắp xong rồi!`
+  );
+  setMascot('💪', `Cố lên bé ơi! Con đã xoay ${practice.movesDone} nước rồi!`);
+}
+
+function startStepPractice(isNew = false) {
+  if (isPanelSpecial() || !step || !PRACTICE_STEP_IDS.has(String(step.id))) return;
+  stopPlaying();
+  cancelPracticeSolve();
+  cancelRescueApply();
+  cube.flush();
+  cube.highlightMove('');
+  swipeHalfMove = '';
+  hist = [];
+
+  const challenge = generateStepPractice(step.id);
+  practice = {
+    active: true,
+    ...challenge,
+    movesDone: 0,
+    solved: false,
+    solving: false,
+  };
+  state = cloneState(challenge.startState);
+  cube.paint();
+  syncSpotlight('');
+  setBanner('', '');
+
+  const box = $('practiceBox');
+  if (box) box.hidden = false;
+  const goalEl = $('practiceGoal');
+  if (goalEl) goalEl.textContent = `${challenge.title} — ${challenge.goalText}`;
+  setPracticeMsg('Bé tự xoay bằng bàn nút bên dưới hoặc bật “✋ Bé tự vuốt” nhé!');
+  $('pad').classList.add('on');
+  syncPracticeLauncher();
+  syncLessonControlsForPractice();
+  setMascot('🎲', challenge.goalText);
+
+  if (isNew) {
+    playClick();
+  } else {
+    playStepDing();
+  }
+  if (isSpeechEnabled()) speakVi(EXTRA_SPEECH_LINES.practice_ready);
+}
+
+function solveStepPractice() {
+  if (!practice || !practice.active) return;
+  if (practice.solved) {
+    playStepDing();
+    setPracticeMsg('🏆 Bé đã xong bài này rồi! Bấm “🎲 Đổi bài khác” nha!', 'ok');
+    return;
+  }
+  if (practice.isStepDone(state)) {
+    onPracticeMoveFinished('✓', true);
+    return;
+  }
+  cancelPracticeSolve();
+  cancelRescueApply();
+  cube.flush();
+  const orientMoves = orientMovesToStandard(state);
+  const oriented = orientMoves.length
+    ? apply(cloneState(state), orientMoves.join(' '))
+    : cloneState(state);
+  const r = relink(oriented);
+  if (!r.ok) {
+    playOops();
+    setPracticeMsg(r.msg, 'bad');
+    return;
+  }
+  const res = solveForKid(oriented);
+  if (!res.ok) {
+    playOops();
+    setPracticeMsg(res.error || 'Chưa tìm được cách giải lúc này. Bé thử bấm “🎲 Đổi bài khác” nhé!', 'bad');
+    return;
+  }
+  const solMoves = [
+    ...orientMoves,
+    ...res.stages.flatMap((stg) => stg.segs.flatMap(([mv]) => moves(mv))),
+  ];
+  if (!solMoves.length) {
+    onPracticeMoveFinished('✓', true);
+    return;
+  }
+
+  practice.solving = true;
+  const myRun = ++practiceRunId;
+  let i = 0;
+  setPracticeMsg(`🧭 Đang chỉ từng nước cho bé (tổng ${solMoves.length} nước): ${solMoves.slice(0, 8).join(' ')}${solMoves.length > 8 ? ' …' : ''}`);
+  setMascot('🧭', 'Bé nhìn mũi tên vàng trên khối xem cách giải từng bước nhé!');
+  if (isSpeechEnabled()) speakVi(EXTRA_SPEECH_LINES.practice_solve);
+
+  const stepNext = () => {
+    if (!practice || !practice.active || myRun !== practiceRunId) return;
+    if (i >= solMoves.length || practice.isStepDone(state)) {
+      practice.solving = false;
+      cube.highlightMove('');
+      syncSpotlight('');
+      if (practice.isStepDone(state)) {
+        practice.solved = true;
+        playStepDing();
+        setPracticeMsg('✨ Đã chỉ xong rồi! Bé bấm “🎲 Đổi bài khác” để tự thử sức nha!', 'ok');
+        setMascot('😊', 'Xem xong rồi — giờ bé bấm “Đổi bài khác” để tự làm thử nhé!');
+      }
+      return;
+    }
+    const m = solMoves[i++];
+    setMoveBanner(m, m, i, solMoves.length);
+    cube.highlightMove(m);
+    syncSpotlight(m);
+    setPracticeMsg(`🧭 Nước ${i}/${solMoves.length}: ${formatMoveShort(m, m)}`);
+    cube.animMove(m, () => {
+      if (!practice || !practice.active || myRun !== practiceRunId) return;
+      practiceTimer = setTimeout(stepNext, Math.max(180, speed * 0.25));
+    });
+  };
+  stepNext();
+}
+
+function exitStepPractice(restoreCase = true) {
+  cancelPracticeSolve();
+  const wasActive = !!(practice && practice.active);
+  practice = null;
+  const box = $('practiceBox');
+  if (box) box.hidden = true;
+  if (!step || !step.free) {
+    $('pad').classList.remove('on');
+  }
+  syncPracticeLauncher();
+  syncLessonControlsForPractice();
+  if (restoreCase && wasActive && !isPanelSpecial() && step && !step.free && step.mode !== 'game') {
+    playClick();
+    selectCase(caseIdx);
+  }
+}
+
+/* ---------- Modal Cứu hộ xoay nhầm ---------- */
+function renderRescueModal() {
+  const btnsEl = $('rescueBtns');
+  if (btnsEl) {
+    btnsEl.innerHTML = RESCUE_MOVES.map((tok) => {
+      const k = formatKeycap(tok, displayMode);
+      return `<button type="button" data-rmv="${esc(tok)}" title="${esc(k.ariaLabel)}">${esc(k.main)}${k.sub ? `<br><small style="font-size:10px;opacity:0.8">${esc(k.sub)}</small>` : ''}</button>`;
+    }).join('');
+  }
+
+  const pickedEl = $('rescuePicked');
+  if (pickedEl) {
+    pickedEl.innerHTML = rescueTokens.length
+      ? rescueTokens.map((t) => `<span class="k">${esc(formatKeycap(t, displayMode).main)}</span>`).join('')
+      : '<span style="color:var(--mute);font-weight:700">Chưa chọn nước nào</span>';
+  }
+
+  const res = computeRescueUndo(rescueTokens);
+  const undoEl = $('rescueUndo');
+  if (undoEl) {
+    const chips = res.undoMoves
+      .map((m) => `<span class="k now">${esc(formatKeycap(m, displayMode).main)}</span>`)
+      .join('<span aria-hidden="true">→</span>');
+    undoEl.innerHTML = `${chips ? `${chips}` : ''}<span style="width:100%;font-size:13.5px;font-weight:700;color:#0b6432;margin-top:4px">${esc(res.summary)}</span>`;
+  }
+  const applyBtn = $('bRescueApply');
+  if (applyBtn) applyBtn.disabled = !res.undoMoves.length;
+}
+
+function openRescueModal() {
+  stopPlaying();
+  renderRescueModal();
+  $('rescueModal').hidden = false;
+  playClick();
+  setMascot('🆘', 'Đừng lo nha bé! Con chọn các nước vừa lỡ xoay để mình cứu khối giúp!');
+  if (isSpeechEnabled()) speakVi(EXTRA_SPEECH_LINES.rescue_open);
+}
+
+function closeRescueModal() {
+  $('rescueModal').hidden = true;
+}
+
+function applyRescueUndo() {
+  const res = computeRescueUndo(rescueTokens);
+  if (!res.undoMoves.length) {
+    closeRescueModal();
+    return;
+  }
+  closeRescueModal();
+  stopPlaying();
+  cube.flush();
+  const myRun = ++rescueRunId;
+  rescueApplying = true;
+  cube.setSpotlight(null, null);
+  setMascot('↩️', 'Đang xoay ngược lại để cứu khối cho bé đây!');
+  if (isSpeechEnabled()) speakVi(EXTRA_SPEECH_LINES.rescue_apply);
+
+  const list = res.undoMoves;
+  list.forEach((m, i) => {
+    if (i === 0) {
+      setMoveBanner(m, m, 1, list.length);
+      cube.highlightMove(m);
+    }
+    cube.animMove(m, () => {
+      if (myRun !== rescueRunId) return;
+      if (i < list.length - 1) {
+        setMoveBanner(list[i + 1], list[i + 1], i + 2, list.length);
+        cube.highlightMove(list[i + 1]);
+      } else {
+        rescueApplying = false;
+        rescueTokens = [];
+        cube.highlightMove('');
+        if (step && step.free) {
+          saveMine();
+          renderNet();
+        }
+        playStepDing();
+        setMascot('😊', 'Đã gỡ xong rồi! Mình tiếp tục nha bé!');
+        if (isSpeechEnabled()) speakVi(EXTRA_SPEECH_LINES.rescue_done);
+        if (!isPanelSpecial() && step && !step.free && step.mode !== 'game' && cas && !practice) {
+          update({ skipMascot: true });
+        } else if (practice && practice.active) {
+          syncSpotlight('');
+        }
+      }
+    });
+  });
+}
+
+/* ---------- Modal Quét màu bằng camera ---------- */
+function renderScanModal() {
+  const activeFace = SCAN_ORDER[scanFaceIdx] || 'U';
+  const stepsEl = $('scanSteps');
+  if (stepsEl) {
+    stepsEl.innerHTML = SCAN_ORDER.map((f, i) => {
+      const done = Array.isArray(scanCaptured[f]) && scanCaptured[f].length === 9;
+      const cls = `${done ? 'done ' : ''}${i === scanFaceIdx ? 'now' : ''}`.trim();
+      return `<button type="button" data-sface="${i}" class="${cls}">${done ? '✅ ' : ''}${esc(f)}</button>`;
+    }).join('');
+  }
+
+  const hintEl = $('scanHint');
+  if (hintEl) hintEl.textContent = SCAN_INSTRUCTIONS[activeFace] || '';
+
+  const previewEl = $('scanPreview');
+  if (previewEl) {
+    const samples = scanCaptured[activeFace];
+    if (Array.isArray(samples) && samples.length === 9) {
+      const activePal = getActivePalette();
+      const classifiedFace = scanClassified && scanClassified.faces ? scanClassified.faces[activeFace] : null;
+      previewEl.innerHTML = samples
+        .map((rgb, i) => {
+          const bg =
+            classifiedFace && activePal[classifiedFace[i]]
+              ? activePal[classifiedFace[i]]
+              : `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`;
+          const dot = i === 4 ? ' style="background:' + bg + ';outline:3px solid #24293d;outline-offset:-5px"' : ` style="background:${bg}"`;
+          return `<span${dot} title="Ô ${i + 1}"></span>`;
+        })
+        .join('');
+    } else {
+      previewEl.innerHTML = Array.from({ length: 9 })
+        .map((_, i) => `<span style="background:${i === 4 ? getActivePalette()[COL[activeFace]] : '#e7dfd0'}"></span>`)
+        .join('');
+    }
+  }
+
+  const allDone = SCAN_ORDER.every((f) => Array.isArray(scanCaptured[f]) && scanCaptured[f].length === 9);
+  const applyBtn = $('bScanApply');
+  if (applyBtn) applyBtn.disabled = !allDone;
+}
+
+async function openScanModal() {
+  stopPlaying();
+  const allDone = SCAN_ORDER.every((f) => Array.isArray(scanCaptured[f]) && scanCaptured[f].length === 9);
+  if (allDone) {
+    scanFaceIdx = 0;
+  } else {
+    const firstMissing = SCAN_ORDER.findIndex((f) => !(Array.isArray(scanCaptured[f]) && scanCaptured[f].length === 9));
+    scanFaceIdx = firstMissing >= 0 ? firstMissing : 0;
+  }
+
+  const mySession = ++scanSessionId;
+  $('scanModal').hidden = false;
+  $('scanMsg').className = 'scan-msg';
+  $('scanMsg').textContent = 'Đang mở camera cho bé…';
+  renderScanModal();
+
+  const res = await scanner.start($('scanVideo'));
+  if (mySession !== scanSessionId || $('scanModal').hidden) {
+    scanner.stop($('scanVideo'));
+    return;
+  }
+  if (!res.ok) {
+    $('scanMsg').className = 'scan-msg bad';
+    $('scanMsg').textContent = res.error;
+    setMascot('📷', res.error);
+    if (isSpeechEnabled()) speakVi(EXTRA_SPEECH_LINES.scan_fail);
+  } else {
+    $('scanMsg').className = 'scan-msg';
+    $('scanMsg').textContent = 'Đưa mặt khối vào đúng khung 3×3 rồi bấm “📸 Chụp mặt này” nhé!';
+    if (isSpeechEnabled()) speakVi(EXTRA_SPEECH_LINES.scan_open);
+  }
+}
+
+function closeScanModal() {
+  scanSessionId++;
+  scanner.stop($('scanVideo'));
+  $('scanModal').hidden = true;
+}
+
+/* ---------- Modal Nhiệm vụ hằng ngày & Bộ áo khối ---------- */
+function renderDailyModal() {
+  refreshDailyIfRolledOver();
+  const todayKey = getTodayKey();
+  const quests = getDailyQuestsForDate(todayKey);
+  const doneSet = new Set(dailyState.completedQuestIds || []);
+  const streakEl = $('dailyStreakBox');
+  if (streakEl) {
+    streakEl.textContent =
+      dailyState.streak > 0
+        ? `🔥 Chuỗi chăm chỉ: ${dailyState.streak} ngày liên tiếp! (${dailyState.completedQuestsTotal || 0} nhiệm vụ đã xong)`
+        : `🌱 Hoàn thành đủ 3 nhiệm vụ hôm nay để mở chuỗi ngày chăm chỉ nhé! (${dailyState.completedQuestsTotal || 0} nhiệm vụ đã xong)`;
+  }
+
+  const qEl = $('dailyQuestList');
+  if (qEl) {
+    qEl.innerHTML = quests
+      .map((q) => {
+        const val = Math.min(q.target, (dailyState.progress && dailyState.progress[q.type]) || 0);
+        const done = doneSet.has(q.id) || val >= q.target;
+        const pct = Math.round((val / q.target) * 100);
+        return `<div class="daily-quest-item${done ? ' done' : ''}">
+          <strong>${done ? '✅' : q.emoji} ${esc(q.title)} (${val}/${q.target})</strong>
+          <div class="quest-bar"><i style="width:${pct}%"></i></div>
+        </div>`;
+      })
+      .join('');
+  }
+
+  const earnedStars = countEarnedStars();
+  const sEl = $('skinGrid');
+  if (sEl) {
+    sEl.innerHTML = Object.values(CUBE_SKINS)
+      .map((skin) => {
+        const unlocked = isSkinUnlocked(
+          skin.id,
+          earnedStars,
+          dailyState.completedQuestsTotal || 0,
+          dailyState.parentUnlockAll
+        );
+        const selected = dailyState.selectedSkin === skin.id;
+        const statusText = selected
+          ? 'Đang mặc'
+          : unlocked
+            ? 'Chạm để mặc'
+            : `Cần ${skin.unlockStars} ⭐ hoặc ${skin.unlockQuests} nhiệm vụ`;
+        return `<button type="button" class="skin-card${selected ? ' selected' : ''}${unlocked ? '' : ' locked'}" data-skin="${esc(skin.id)}" aria-pressed="${selected}" aria-disabled="${!unlocked}">
+          <strong>${esc(skin.name)}</strong>
+          <small>${esc(statusText)}</small>
+        </button>`;
+      })
+      .join('');
+  }
+
+  const unlockChk = $('skinUnlockAll');
+  if (unlockChk) unlockChk.checked = Boolean(dailyState.parentUnlockAll);
+}
+
+function openDailyModal() {
+  renderDailyModal();
+  $('dailyModal').hidden = false;
+  playClick();
+}
+
+function closeDailyModal() {
+  $('dailyModal').hidden = true;
+}
+
 /* ---------- Thanh chọn cách học, kiểu ký hiệu & tìm bước bằng hình ---------- */
 function refreshStyleDisplay() {
   syncModeBars();
   renderPad();
+  if (!$('rescueModal').hidden) renderRescueModal();
+  if (practice && practice.active) return;
   if (currentMethod === 'wizard') {
     setBanner('', '');
     return;
@@ -2095,11 +3112,206 @@ $('bReadTip').onclick = () => {
 };
 
 $('bStar').onclick = () => {
-  awardStar(step.id, true);
+  awardStar(step.id, true, true);
 };
+
+$('bKidsFocus').onclick = () => {
+  playClick();
+  applyFocusMode(!kidsFocusOn, true);
+};
+
+$('bParentSettings').onclick = () => {
+  parentToolbarOpen = !parentToolbarOpen;
+  const tb = document.querySelector('.mode-toolbar');
+  if (tb) tb.classList.toggle('parent-open', parentToolbarOpen);
+  $('bParentSettings').setAttribute('aria-pressed', String(parentToolbarOpen));
+  playClick();
+  if (parentToolbarOpen && tb) tb.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+};
+
+$('bSwipePractice').onclick = () => toggleSwipePractice();
+
+$('bStepPractice').onclick = () => startStepPractice(false);
+$('bPracticeNew').onclick = () => startStepPractice(true);
+$('bPracticeSolve').onclick = () => solveStepPractice();
+$('bPracticeExit').onclick = () => exitStepPractice(true);
+
+$('bRescue').onclick = openRescueModal;
+$('closeRescue').onclick = closeRescueModal;
+$('rescueModal').addEventListener('click', (e) => {
+  if (e.target === $('rescueModal')) closeRescueModal();
+});
+$('rescueBtns').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-rmv]');
+  if (!b) return;
+  rescueTokens.push(b.dataset.rmv);
+  playClick();
+  renderRescueModal();
+});
+$('bRescueClear').onclick = () => {
+  rescueTokens = [];
+  playClick();
+  renderRescueModal();
+};
+$('bRescueApply').onclick = applyRescueUndo;
+$('bRescueToMine').onclick = () => {
+  closeRescueModal();
+  playClick();
+  selectStep(mineStep);
+};
+
+$('mScan').onclick = () => {
+  openScanModal();
+};
+$('closeScan').onclick = closeScanModal;
+$('scanModal').addEventListener('click', (e) => {
+  if (e.target === $('scanModal')) closeScanModal();
+});
+$('scanSteps').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-sface]');
+  if (!b) return;
+  scanFaceIdx = +b.dataset.sface;
+  playClick();
+  renderScanModal();
+});
+$('bScanSnap').onclick = () => {
+  if (!scanner.stream) {
+    playOops();
+    $('scanMsg').className = 'scan-msg bad';
+    $('scanMsg').textContent = 'Camera chưa mở. Bé bấm “🔄 Chụp lại” để thử mở lại hoặc tô bằng tay nhé!';
+    return;
+  }
+  const face = SCAN_ORDER[scanFaceIdx];
+  const samples = scanner.captureFace($('scanVideo'), $('scanCanvas'));
+  scanCaptured[face] = samples;
+  scanClassified = null;
+  playClick();
+
+  const allDone = SCAN_ORDER.every((f) => Array.isArray(scanCaptured[f]) && scanCaptured[f].length === 9);
+  if (allDone) {
+    scanClassified = classifyScannedGrid(scanCaptured);
+    const pct = Math.round(scanClassified.confidence * 100);
+    $('scanMsg').className = 'scan-msg ok';
+    $('scanMsg').textContent = `🎉 Quét đủ 6 mặt rồi! Độ chắc chắn: ${pct}%. Bé bấm “✅ Tô vào Khối của bé” nhé!`;
+    playStepDing();
+    if (isSpeechEnabled()) speakVi(EXTRA_SPEECH_LINES.scan_ready);
+  } else {
+    const nextIdx = SCAN_ORDER.findIndex((f, i) => i > scanFaceIdx && !(Array.isArray(scanCaptured[f]) && scanCaptured[f].length === 9));
+    const fallbackIdx = SCAN_ORDER.findIndex((f) => !(Array.isArray(scanCaptured[f]) && scanCaptured[f].length === 9));
+    scanFaceIdx = nextIdx >= 0 ? nextIdx : fallbackIdx >= 0 ? fallbackIdx : scanFaceIdx;
+    $('scanMsg').className = 'scan-msg ok';
+    $('scanMsg').textContent = `Đã chụp mặt ${face}! Tiếp theo: ${SCAN_INSTRUCTIONS[SCAN_ORDER[scanFaceIdx]]}`;
+  }
+  renderScanModal();
+};
+$('bScanRetry').onclick = async () => {
+  const face = SCAN_ORDER[scanFaceIdx];
+  delete scanCaptured[face];
+  scanClassified = null;
+  playClick();
+  if (!scanner.stream) {
+    const mySession = ++scanSessionId;
+    const res = await scanner.start($('scanVideo'));
+    if (mySession !== scanSessionId || $('scanModal').hidden) {
+      scanner.stop($('scanVideo'));
+      return;
+    }
+    if (!res.ok) {
+      $('scanMsg').className = 'scan-msg bad';
+      $('scanMsg').textContent = res.error;
+      renderScanModal();
+      return;
+    }
+  }
+  $('scanMsg').className = 'scan-msg';
+  $('scanMsg').textContent = `Đã xóa ảnh mặt ${face}. Bé căn lại ngay ngắn rồi chụp nhé!`;
+  renderScanModal();
+};
+$('bScanApply').onclick = () => {
+  const allDone = SCAN_ORDER.every((f) => Array.isArray(scanCaptured[f]) && scanCaptured[f].length === 9);
+  if (!allDone) {
+    playOops();
+    return;
+  }
+  const res = classifyScannedGrid(scanCaptured);
+  cancelRescueApply();
+  closeScanModal();
+  if (!step || !step.free) selectStep(mineStep);
+  closeMineGuide(false);
+  cube.flush();
+  hist = [];
+
+  for (const f of SCAN_ORDER) {
+    const cells = res.faces[f];
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 3; c++) {
+        const [p, n] = cellPN(f, r, c);
+        const tile = findSt(p, n);
+        if (tile) tile.c = cells[r * 3 + c];
+      }
+    }
+  }
+
+  cube.paint();
+  renderNet();
+  saveMine();
+  const check = relink(state);
+  if (check.ok) {
+    playFanfare();
+    showMsg(true, `📷 Đã tô đủ 6 mặt từ camera (độ chắc ${Math.round(res.confidence * 100)}%)! Khối hợp lệ — bé bấm chỉ giải nhé!`);
+    setMascot('🎉', 'Quét xong 6 mặt hợp lệ rồi! Bấm “Chỉ bé giải” thôi nào!');
+    if (isSpeechEnabled()) speakVi(EXTRA_SPEECH_LINES.scan_applied);
+  } else {
+    playOops();
+    showMsg(false, `📷 Đã tô 6 mặt từ camera! ${check.msg} (Bé chạm sửa nhẹ 1–2 ô lệch màu trên sơ đồ nha!)`);
+    setMascot('📷', 'Đã tô xong! Có vài ô hơi lệch sáng, bé chạm sửa nhẹ nhé!');
+  }
+};
+
+$('bDaily').onclick = openDailyModal;
+$('closeDaily').onclick = closeDailyModal;
+$('dailyModal').addEventListener('click', (e) => {
+  if (e.target === $('dailyModal')) closeDailyModal();
+});
+$('skinGrid').addEventListener('click', (e) => {
+  const card = e.target.closest('button[data-skin]');
+  if (!card) return;
+  const skinId = card.dataset.skin;
+  const skin = CUBE_SKINS[skinId];
+  if (!skin) return;
+  const unlocked = isSkinUnlocked(
+    skinId,
+    countEarnedStars(),
+    dailyState.completedQuestsTotal || 0,
+    dailyState.parentUnlockAll
+  );
+  if (!unlocked) {
+    playOops();
+    const msg = `Bộ áo ${skin.name} cần ${skin.unlockStars} ⭐ hoặc hoàn thành ${skin.unlockQuests} nhiệm vụ nha bé!`;
+    $('dailyStreakBox').textContent = `🔒 ${msg}`;
+    setMascot('🔒', msg);
+    return;
+  }
+  dailyState.selectedSkin = skinId;
+  try {
+    saveDailyState(localStorage, dailyState);
+  } catch {}
+  playStepDing();
+  applySkin(skinId, true);
+  renderDailyModal();
+});
+$('skinUnlockAll').addEventListener('change', (e) => {
+  dailyState.parentUnlockAll = Boolean(e.target.checked);
+  try {
+    saveDailyState(localStorage, dailyState);
+  } catch {}
+  playClick();
+  renderDailyModal();
+});
 
 $('bPlay').onclick = togglePlay;
 $('bNext').onclick = () => {
+  if (guardPracticeNav()) return;
   stopPlaying();
   cube.flush();
   moving = -1;
@@ -2107,6 +3319,7 @@ $('bNext').onclick = () => {
   next();
 };
 $('bPrev').onclick = () => {
+  if (guardPracticeNav()) return;
   stopPlaying();
   cube.flush();
   moving = -1;
@@ -2176,9 +3389,12 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     closeParentModal();
     closeVictoryModal();
+    closeRescueModal();
+    closeScanModal();
+    closeDailyModal();
     return;
   }
-  if (e.target.closest('input,textarea') || isPanelSpecial() || step.mode === 'game') {
+  if (e.target.closest('input,textarea') || isPanelSpecial() || step.mode === 'game' || (practice && practice.active)) {
     return;
   }
   if (step.free) {
@@ -2229,7 +3445,10 @@ syncAudioBtns();
 syncModeBars();
 syncSpeechButtons('');
 updateStarCounter();
+updateStreakBadge();
+applyFocusMode(kidsFocusOn, false);
 cube.init();
+applySkin(dailyState.selectedSkin, false);
 
 if (currentMethod === 'wizard') {
   openWizard(false);
