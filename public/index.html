@@ -20,16 +20,30 @@
       <p class="hold-pill">Cách cầm đúng: <strong>☀️ Vàng trên</strong> · <strong>🌿 Xanh lá trước</strong> · <strong>❄️ Trắng dưới</strong></p>
     </div>
     <div class="top-actions">
-      <div class="star-pill" aria-live="polite" title="Số ngôi sao bé đã sưu tầm">⭐ <span id="starCount">0/9</span></div>
+      <div class="star-pill" aria-live="polite" title="Số ngôi sao bé đã sưu tầm">⭐ <span id="starCount">0/14</span></div>
       <button type="button" class="chip-btn" id="bSound" aria-pressed="true">🔊 Âm thanh</button>
       <button type="button" class="chip-btn" id="bSpeech" aria-pressed="true">🗣️ Giọng đọc: BẬT</button>
       <button type="button" class="chip-btn" id="bParent">👨‍👩‍👧 Phụ huynh</button>
     </div>
   </header>
 
-  <div class="legend" aria-label="2 nhịp thần kỳ">
-    <span><b style="background:var(--orange)">P</b>Tay phải = R · U · R' · U'</span>
-    <span><b style="background:var(--blue)">T</b>Tay trái = F' · U' · F · U</span>
+  <div class="legend" id="legend" aria-label="2 nhịp thần kỳ">
+    <span><b style="background:var(--orange)">🖐️</b>Tay phải = Phải LÊN · Nóc TRÁI · Phải XUỐNG · Nóc PHẢI</span>
+    <span><b style="background:var(--blue)">🤚</b>Tay trái = Trước TRÁI · Nóc PHẢI · Trước PHẢI · Nóc TRÁI</span>
+  </div>
+
+  <div class="mode-toolbar" role="region" aria-label="Chọn cách học và kiểu ký hiệu">
+    <div id="methodBar" class="mode-group" role="group" aria-label="Cách học">
+      <button type="button" class="mode-btn" data-method="8355" aria-pressed="true">🎈 Siêu dễ 8-3-5-5</button>
+      <button type="button" class="mode-btn" data-method="7step" aria-pressed="false">🌟 7 Bước chuẩn</button>
+      <button type="button" class="mode-btn" data-method="wizard" aria-pressed="false">🧭 Tìm bước bằng hình</button>
+      <button type="button" class="mode-btn" data-method="conventions" aria-pressed="false">📐 Quy ước xoay</button>
+    </div>
+    <div id="styleBar" class="mode-group" role="group" aria-label="Kiểu ký hiệu">
+      <button type="button" class="mode-btn" data-style="kids" aria-pressed="true">🧒 Không chữ</button>
+      <button type="button" class="mode-btn" data-style="story" aria-pressed="false">📖 Hình + Chữ</button>
+      <button type="button" class="mode-btn" data-style="pro" aria-pressed="false">⚡ Ký hiệu</button>
+    </div>
   </div>
 
   <nav id="tabs" role="tablist" aria-label="Bản đồ 7 bước học Rubik"></nav>
@@ -39,6 +53,7 @@
       <div class="fig" id="fig">
         <div class="load" id="load">Đang mở hộp khối Rubik 3D…</div>
         <div class="cur" id="cur" aria-live="polite"></div>
+        <div id="dirCue" class="dir-cue" hidden aria-hidden="true"></div>
         <div class="viewbtns">
           <button type="button" id="home" title="Quay về góc nhìn chuẩn">🏠 Góc chuẩn</button>
           <button type="button" id="back" title="Xoay xem mặt phía sau">🔄 Mặt sau</button>
@@ -50,8 +65,12 @@
       <div class="ctl" id="ctl">
         <button type="button" id="bStart" title="Quay lại đầu tình huống">⟲ Làm lại</button>
         <button type="button" id="bPrev" title="Lùi một nước">‹ Lùi</button>
-        <button type="button" id="bPlay" class="play" title="Tự động chạy hoặc dừng">▶ Chạy</button>
+        <button type="button" id="bPlay" class="play" title="Chạy từng bước rồi dừng (hoặc chạy liên tục)">▶ Chạy</button>
         <button type="button" id="bNext" title="Tới một nước">Tới ›</button>
+        <div class="play-mode" id="playModeBar" role="group" aria-label="Chế độ nút Chạy">
+          <button type="button" data-pm="step" aria-pressed="true" title="Mỗi lần bấm Chạy xoay 1 thao tác rồi dừng lại hướng dẫn">⏸ Từng bước</button>
+          <button type="button" data-pm="auto" aria-pressed="false" title="Tự động chạy liền mạch đến hết">⏩ Liên tục</button>
+        </div>
         <div class="speed" role="group" aria-label="Tốc độ xoay">
           <span>Tốc độ:</span>
           <button type="button" data-s="1100" aria-pressed="true">🐢 Chậm</button>
@@ -73,7 +92,9 @@
         <h3>Chọn tình huống để xem</h3>
         <div class="cases" id="tCases"></div>
 
-        <h3>Các nước xoay — bấm từng ô hoặc bấm “Chạy”</h3>
+        <div id="stepGuideBox" aria-live="polite"></div>
+
+        <h3>Các nước xoay — bấm “▶ Chạy” để xoay từng thao tác &amp; dừng nghe hướng dẫn</h3>
         <div class="seq" id="tSeq" aria-live="polite"></div>
 
         <div class="fin" id="fin"><span id="finText"></span></div>
@@ -91,6 +112,10 @@
 
       <div id="gameView" aria-live="polite"></div>
 
+      <div id="wizardView" aria-live="polite" hidden></div>
+
+      <div id="convView" class="conv-view" aria-live="polite" hidden></div>
+
       <div id="mine">
         <h3>1 · Chọn màu giống khối Rubik của bé</h3>
         <div class="pal" id="pal"></div>
@@ -102,11 +127,13 @@
 
         <div class="row">
           <button type="button" class="go" id="mCheck">✅ Kiểm tra khối</button>
+          <button type="button" class="solve-btn" id="mSolve">🧭 Chỉ bé giải khối này từng bước!</button>
           <button type="button" id="mClear">🧹 Xóa tô lại</button>
           <button type="button" id="mSolved">✨ Khối đã giải</button>
           <button type="button" id="mReset">🎨 Màu chuẩn</button>
         </div>
         <p class="msg" id="mMsg" role="status"></p>
+        <div id="mineGuide" class="mine-guide" hidden></div>
         <p class="tip-box">Ô có chấm tròn là ô giữa, không đổi màu được: bé cầm khối thật sao cho tâm vàng ở trên, tâm xanh lá ở trước. Mặt dưới (D) tô theo đúng chiều lật nhìn xuống (hàng trên sát mặt trước).</p>
       </div>
     </section>

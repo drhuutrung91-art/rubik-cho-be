@@ -15,6 +15,8 @@ export const STATIC_CLIPS = {
   game_win: 'Xuất sắc quá! Bé đã chiến thắng trò chơi và nhận ngôi sao rồi!',
   mine_valid: 'Khối của bé hợp lệ và giải được luôn! Bé dùng các nút dưới khối để xoay theo nhé!',
   mine_solved: 'Ôi giỏi quá! Bé đã tự xoay hoàn thành cả khối Rubik rồi!',
+  solver_ready: 'Mình tìm ra cách giải rồi nè bé! Mình cùng xoay từng bước thật chậm nhé!',
+  wizard_intro: 'Bé ơi, con nhìn khối Rubik của mình rồi chọn hình giống nhất nhé!',
 };
 
 const NOTATION_RULES = [

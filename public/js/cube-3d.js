@@ -2,10 +2,64 @@
  * Bộ điều khiển khối Rubik 3D bằng Three.js.
  * Có khung viền phát sáng giúp bé nhìn rõ ngay lát cắt sắp/đang xoay.
  */
-import { FN, GREY, MV, qOf, shown, turn } from './cube-engine.js';
+import { COL, FN, GREY, MV, STD, qOf, shown, turn } from './cube-engine.js';
 
 export const HOME_VIEW = { x: 0.42, y: -0.62 };
 const hexN = (h) => parseInt(h.slice(1), 16);
+const HEX_RE = /^#[0-9a-f]{6}$/i;
+
+/**
+ * Xác định màu viền & nền phát sáng theo đúng màu mặt đang xoay.
+ * Ưu tiên tâm thực tế trên khối (để vẫn đúng sau khi xoay y / lật z2),
+ * đồng thời giữ viền luôn dễ nhìn trên mặt trắng, vàng hoặc màu tùy chỉnh đậm.
+ */
+function resolveSliceColors(face, state, pal) {
+  let code = null;
+  const fn = FN[face];
+  if (fn && Array.isArray(state)) {
+    const fnKey = fn.join();
+    const center = state.find((t) => t.p.join() === fnKey && t.n.join() === fnKey);
+    if (center && center.c && center.c !== 'X') {
+      code = center.c;
+    }
+  }
+  if (!code) code = COL[face];
+
+  let raw = null;
+  if (pal && typeof pal === 'object') {
+    const isStickerPal = 'Y' in pal || 'W' in pal || 'G' in pal || 'O' in pal;
+    const isFacePal = !isStickerPal && ('U' in pal || 'D' in pal || 'F' in pal || 'L' in pal);
+    if (isStickerPal && code && pal[code]) {
+      raw = pal[code];
+    } else if (isFacePal && pal[face]) {
+      raw = pal[face];
+    }
+  }
+  if (!raw && code && STD[code]) {
+    raw = STD[code];
+  }
+  const fillHex = typeof raw === 'string' && HEX_RE.test(raw) ? hexN(raw) : 0xffd500;
+
+  const r = (fillHex >> 16) & 255;
+  const g = (fillHex >> 8) & 255;
+  const b = fillHex & 255;
+  const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+
+  const mix = (a, target, t) => Math.round(a + (target - a) * t);
+  let edgeHex;
+  if (lum > 0.9) {
+    // Mặt trắng: dùng ánh xanh băng nhẹ để tách bạch trên cả nền tối lẫn sticker trắng
+    edgeHex = 0xeaf4ff;
+  } else {
+    const boost = lum < 0.35 ? 0.55 : 0.25;
+    edgeHex =
+      (mix(r, 255, boost) << 16) |
+      (mix(g, 255, boost) << 8) |
+      mix(b, 255, boost);
+  }
+  const fillOpacity = lum > 0.85 ? 0.1 : 0.14;
+  return { fillHex, edgeHex, fillOpacity };
+}
 
 export class Rubik3D {
   constructor(container, loadEl, opts = {}) {
@@ -26,6 +80,7 @@ export class Rubik3D {
     this.sliceGroup = null;
     this.sliceMesh = null;
     this.sliceEdges = null;
+    this.sliceFillBase = 0.12;
     this.cubies = [];
     this.slots = new Map();
     this.anim = null;
@@ -218,6 +273,17 @@ export class Rubik3D {
       this.sliceGroup.visible = false;
       return;
     }
+    const { fillHex, edgeHex, fillOpacity } = resolveSliceColors(
+      m[0],
+      typeof this.getState === 'function' ? this.getState() : null,
+      typeof this.getPalette === 'function' ? this.getPalette() : null
+    );
+    this.sliceMesh.material.color.setHex(fillHex);
+    this.sliceEdges.material.color.setHex(edgeHex);
+    this.sliceFillBase = fillOpacity;
+    this.sliceMesh.material.opacity = fillOpacity;
+    this.sliceEdges.material.opacity = 0.92;
+
     this.sliceGroup.visible = true;
     this.sliceGroup.rotation.set(0, 0, 0);
     this.sliceMesh.position.set(0, 0, 0);
@@ -260,9 +326,10 @@ export class Rubik3D {
       }
     }
     if (this.sliceGroup && this.sliceGroup.visible && !this.anim) {
-      const pulse = 0.08 + 0.06 * Math.sin(now * 0.006);
+      const base = this.sliceFillBase ?? 0.12;
+      const pulse = Math.max(0.05, base - 0.04) + 0.06 * Math.sin(now * 0.006);
       this.sliceMesh.material.opacity = pulse;
-      this.sliceEdges.material.opacity = 0.65 + 0.3 * Math.sin(now * 0.006);
+      this.sliceEdges.material.opacity = 0.7 + 0.28 * Math.sin(now * 0.006);
     }
     if (this.anim) {
       const k = Math.min(1, (now - this.anim.t0) / this.anim.dur);

@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Trang web học giải Rubik 3x3 vui nhộn cho bé 7 tuổi",
   "scripts": {
-    "test": "node tests/verify-cube.mjs && node tests/verify-blake3.mjs && node tests/verify-audio.mjs",
+    "test": "node tests/verify-cube.mjs && node tests/verify-methods.mjs && node tests/verify-blake3.mjs && node tests/verify-audio.mjs",
     "dev": "python3 -m http.server 8788 --directory public",
     "gen:voice": "python3 scripts/generate-voice.py",
     "deploy": "node scripts/deploy-cf-pages.mjs",

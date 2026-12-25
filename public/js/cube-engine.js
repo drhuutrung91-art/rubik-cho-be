@@ -86,8 +86,8 @@ export const MOVE_INFO = {
   F:  { icon: '↪️', short: 'Trước xoay PHẢI', say: 'Xoay mặt trước theo chiều kim đồng hồ' },
   "F'": { icon: '↩️', short: 'Trước xoay TRÁI', say: 'Xoay mặt trước ngược chiều kim đồng hồ' },
   F2: { icon: '🔄', short: 'Trước 2 lần', say: 'Xoay mặt trước nửa vòng tròn' },
-  B:  { icon: '↩️', short: 'Sau xoay PHẢI', say: 'Nhìn từ phía sau, xoay thuận chiều kim đồng hồ' },
-  "B'": { icon: '↪️', short: 'Sau xoay TRÁI', say: 'Nhìn từ phía sau, xoay ngược chiều kim đồng hồ' },
+  B:  { icon: '↩️', short: 'Sau TRÁI (từ trước)', say: 'Nhìn từ phía sau, xoay thuận chiều kim đồng hồ' },
+  "B'": { icon: '↪️', short: 'Sau PHẢI (từ trước)', say: 'Nhìn từ phía sau, xoay ngược chiều kim đồng hồ' },
   B2: { icon: '🔄', short: 'Sau 2 lần', say: 'Xoay mặt sau nửa vòng tròn' },
   y:  { icon: '↩️', short: 'Xoay cả khối TRÁI', say: 'Cầm cả khối xoay sang trái như chiều tầng trên' },
   "y'": { icon: '↪️', short: 'Xoay cả khối PHẢI', say: 'Cầm cả khối xoay sang phải để nhìn cạnh bên trái' },
@@ -187,6 +187,8 @@ export function shown(t, mask, greyOn = true) {
   if (mask === 3) return y <= 0;
   if (mask === 4) return y <= 0 || t.c === 'Y';
   if (mask === 6) return y <= 0 || zeros === 0 || t.c === 'Y';
+  if (mask === 7) return y === -1 && !(x === 1 && z === 1);
+  if (mask === 8) return y <= 0 && !(x === 1 && z === 1);
   return true;
 }
 
