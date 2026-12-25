@@ -29,6 +29,7 @@ const MIME_MAP = {
   '.ico': 'image/x-icon',
   '.txt': 'text/plain; charset=utf-8',
   '.woff2': 'font/woff2',
+  '.mp3': 'audio/mpeg',
 };
 
 function parseArgs(argv) {

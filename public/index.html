@@ -22,7 +22,7 @@
     <div class="top-actions">
       <div class="star-pill" aria-live="polite" title="Số ngôi sao bé đã sưu tầm">⭐ <span id="starCount">0/9</span></div>
       <button type="button" class="chip-btn" id="bSound" aria-pressed="true">🔊 Âm thanh</button>
-      <button type="button" class="chip-btn" id="bSpeech" aria-pressed="false">🗣️ Đọc to</button>
+      <button type="button" class="chip-btn" id="bSpeech" aria-pressed="true">🗣️ Giọng đọc: BẬT</button>
       <button type="button" class="chip-btn" id="bParent">👨‍👩‍👧 Phụ huynh</button>
     </div>
   </header>
@@ -65,6 +65,7 @@
 
     <section class="panel" aria-label="Bảng hướng dẫn">
       <h2 id="tTitle"></h2>
+      <button type="button" class="read-btn" id="bReadStep">🔊 Nghe hướng dẫn bước này</button>
       <p class="goal" id="tGoal"></p>
       <ol class="how" id="tHow"></ol>
 
@@ -78,7 +79,10 @@
         <div class="fin" id="fin"><span id="finText"></span></div>
         <button type="button" class="star-btn" id="bStar"></button>
 
-        <div class="tip-box" id="tTipBox"><span id="tTip"></span></div>
+        <div class="tip-box" id="tTipBox">
+          <span id="tTip"></span>
+          <button type="button" class="tip-speak" id="bReadTip" aria-label="Nghe mẹo nhỏ">🔊 Nghe mẹo</button>
+        </div>
         <label class="opt" id="optGrey">
           <input type="checkbox" id="grey" checked>
           <span>Làm mờ các ô chưa cần nhìn để bé tập trung hơn</span>

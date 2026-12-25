@@ -23,17 +23,23 @@ import {
 } from './cube-engine.js';
 import { PARENT_GUIDE, STAR_IDS, STEPS } from './lessons.js';
 import {
+  getActiveSpeechKey,
   isSoundEnabled,
   isSpeechEnabled,
   launchConfetti,
+  loadVoiceManifest,
+  onSpeechStateChange,
   playClick,
   playFanfare,
   playOops,
   playStepDing,
   setSoundEnabled,
   setSpeechEnabled,
+  speakClip,
   speakVi,
+  stopSpeech,
 } from './audio-fx.js';
+import { STATIC_CLIPS, moveClipId } from './speech-text.js';
 import { Rubik3D } from './cube-3d.js';
 import { MiniGameController } from './mini-game.js';
 
@@ -46,6 +52,7 @@ const STORAGE_STARS = 'rubik-kids-stars';
 const STORAGE_COLORS = 'rubik-kids-colors';
 const STORAGE_MINE = 'rubik-kids-mine';
 const STORAGE_SOUND = 'rubik-kids-sound';
+const STORAGE_SPEECH = 'rubik-kids-speech';
 
 let PAL = { ...STD };
 try {
@@ -65,17 +72,21 @@ try {
 
 try {
   if (localStorage.getItem(STORAGE_SOUND) === '0') setSoundEnabled(false);
+  if (localStorage.getItem(STORAGE_SPEECH) === '0') setSpeechEnabled(false);
 } catch {}
 
 let state = solved();
 let step = STEPS[1];
 let cas = null;
+let caseIdx = 0;
 let flat = [];
 let idx = 0;
 let moving = -1;
 let movingM = '';
 let playing = false;
 let playTimer = 0;
+let playRunId = 0;
+let lastSpokenSeg = -1;
 let speed = 1100; // Mặc định tốc độ chậm dễ nhìn cho bé 7 tuổi
 let greyOn = true;
 let brush = 'R';
@@ -105,6 +116,9 @@ function awardStar(id, showVictoryIfStep7 = false) {
   if (isNew) {
     playFanfare();
     launchConfetti(confettiCanvas);
+    if (!showVictoryIfStep7 || id !== '7') {
+      speakClip('star_earned', STATIC_CLIPS.star_earned);
+    }
   }
   if (showVictoryIfStep7 && id === '7') {
     openVictoryModal();
@@ -143,6 +157,7 @@ const game = new MiniGameController($('gameView'), {
   playOops,
   confetti: () => launchConfetti(confettiCanvas),
   speak: (t) => speakVi(t),
+  speakClip: (clipId, fallback) => speakClip(clipId, fallback),
   awardStar: () => awardStar('game', false),
 });
 
@@ -155,7 +170,29 @@ function clearPlayTimer() {
 
 function stopPlaying() {
   playing = false;
+  playRunId++;
   clearPlayTimer();
+  stopSpeech();
+}
+
+function syncSpeechButtons(activeKey = getActiveSpeechKey()) {
+  const bRead = $('bReadStep');
+  if (bRead) {
+    const on = activeKey === 'step-intro';
+    bRead.classList.toggle('speaking', on);
+    bRead.textContent = on ? '⏹️ Dừng đọc hướng dẫn' : '🔊 Nghe hướng dẫn bước này';
+  }
+  const bTip = $('bReadTip');
+  if (bTip) {
+    const on = activeKey === 'step-tip';
+    bTip.classList.toggle('speaking', on);
+    bTip.textContent = on ? '⏹️ Dừng' : '🔊 Nghe mẹo';
+  }
+  document.querySelectorAll('.seg-speak[data-speak-seg]').forEach((btn) => {
+    const on = activeKey === `seg:${btn.dataset.speakSeg}`;
+    btn.classList.toggle('speaking', on);
+    btn.textContent = on ? '⏹️' : '🔊';
+  });
 }
 
 function renderTabs() {
@@ -235,8 +272,11 @@ function selectStep(s) {
 
 function selectCase(i) {
   stopPlaying();
+  stopSpeech();
+  lastSpokenSeg = -1;
   cube.flush();
   cas = step.cases[i];
+  caseIdx = i;
   [...$('tCases').children].forEach((b, j) => b.setAttribute('aria-pressed', j === i));
   flat = [];
   let ti = 0;
@@ -288,7 +328,8 @@ function update() {
         })
         .join('');
       const cls = si === curSeg ? 'now' : curSeg === -1 || si < curSeg ? 'done' : '';
-      return `<div class="seg ${cls}"><div class="keys">${keys}</div><p class="note">${esc(note)}</p></div>`;
+      const isSp = getActiveSpeechKey() === `seg:${si}`;
+      return `<div class="seg ${cls}"><div class="keys">${keys}</div><div class="seg-row"><p class="note">${esc(note)}</p><button type="button" class="seg-speak ${isSp ? 'speaking' : ''}" data-speak-seg="${si}" title="Nghe đọc đoạn này" aria-label="Nghe đọc đoạn hướng dẫn ${si + 1}">${isSp ? '⏹️' : '🔊'}</button></div></div>`;
     })
     .join('');
 
@@ -318,7 +359,7 @@ function update() {
   $('bNext').disabled = idx >= flat.length;
 }
 
-function next(cb, silent = false) {
+function next(cb, silent = false, silentSpeech = false) {
   if (idx >= flat.length) {
     stopPlaying();
     update();
@@ -330,15 +371,19 @@ function next(cb, silent = false) {
   moving = idx;
   idx++;
   if (!silent) playClick();
-  if (isSpeechEnabled() && !silent) {
+  if (isSpeechEnabled() && !silent && !silentSpeech) {
     const info = MOVE_INFO[m];
-    if (info) speakVi(info.say);
+    if (info) speakClip(moveClipId(m), info.say);
   }
   update();
   cube.animMove(m, () => {
     moving = -1;
     if (idx >= flat.length) {
       playStepDing();
+      if (!silent && isSpeechEnabled()) {
+        const doneId = step.id === '7' ? 'step7_done' : 'case_done';
+        speakClip(doneId, STATIC_CLIPS[doneId]);
+      }
       if (step.id === '7' && isSolved(state)) {
         awardStar('7', true);
       }
@@ -389,10 +434,33 @@ function playLoop() {
     update();
     return;
   }
-  next(() => {
-    if (!playing) return;
-    playTimer = setTimeout(playLoop, Math.max(180, speed * 0.34));
-  });
+  const myRun = playRunId;
+  const cur = flat[idx];
+  const stepThenLoop = () => {
+    if (!playing || myRun !== playRunId) return;
+    next(
+      () => {
+        if (!playing || myRun !== playRunId) return;
+        playTimer = setTimeout(playLoop, Math.max(200, speed * 0.34));
+      },
+      false,
+      true
+    );
+  };
+
+  if (isSpeechEnabled() && cur && cur.si !== lastSpokenSeg) {
+    lastSpokenSeg = cur.si;
+    update();
+    speakClip(`seg_${step.id}_${caseIdx}_${cur.si}`, cas.segs[cur.si][1], {
+      activeKey: `seg:${cur.si}`,
+      onEnd: () => {
+        if (!playing || myRun !== playRunId) return;
+        stepThenLoop();
+      },
+    });
+  } else {
+    stepThenLoop();
+  }
 }
 
 function togglePlay() {
@@ -528,6 +596,7 @@ $('mCheck').onclick = () => {
   const r = relink(state);
   if (r.ok) {
     playStepDing();
+    speakClip('mine_valid', STATIC_CLIPS.mine_valid);
     showMsg(true, '🎉 Khối của bé hợp lệ và giải được luôn! Bé dùng các nút dưới khối 3D để xoay theo nhé!');
   } else {
     playOops();
@@ -605,6 +674,7 @@ $('pad').addEventListener('click', (e) => {
               if (validate(state).ok && isSolved(state)) {
                 playFanfare();
                 launchConfetti(confettiCanvas);
+                speakClip('mine_solved', STATIC_CLIPS.mine_solved);
                 showMsg(true, '🏆 Ôi giỏi quá! Bé đã tự xoay hoàn thành cả khối Rubik!');
               }
             }
@@ -741,10 +811,48 @@ $('tCases').addEventListener('click', (e) => {
 });
 
 $('tSeq').addEventListener('click', (e) => {
+  const sb = e.target.closest('button[data-speak-seg]');
+  if (sb) {
+    const si = +sb.dataset.speakSeg;
+    const key = `seg:${si}`;
+    if (getActiveSpeechKey() === key) {
+      stopSpeech();
+    } else if (cas && cas.segs[si]) {
+      speakClip(`seg_${step.id}_${caseIdx}_${si}`, cas.segs[si][1], {
+        force: true,
+        activeKey: key,
+      });
+    }
+    return;
+  }
   const b = e.target.closest('button[data-jump]');
   if (!b) return;
   jumpTo(+b.dataset.jump);
 });
+
+$('bReadStep').onclick = () => {
+  if (getActiveSpeechKey() === 'step-intro') {
+    stopSpeech();
+    return;
+  }
+  const fallback = `${step.title}. ${step.goal}. Cách làm như sau: ${step.how.join('. ')}`;
+  speakClip(`step_${step.id}_intro`, fallback, {
+    force: true,
+    activeKey: 'step-intro',
+  });
+};
+
+$('bReadTip').onclick = () => {
+  if (!step.tip) return;
+  if (getActiveSpeechKey() === 'step-tip') {
+    stopSpeech();
+    return;
+  }
+  speakClip(`step_${step.id}_tip`, `Mẹo nhỏ cho bé: ${step.tip}`, {
+    force: true,
+    activeKey: 'step-tip',
+  });
+};
 
 $('bStar').onclick = () => {
   awardStar(step.id, true);
@@ -798,7 +906,7 @@ function syncAudioBtns() {
   $('bSound').setAttribute('aria-pressed', isSoundEnabled());
   $('bSound').textContent = isSoundEnabled() ? '🔊 Âm thanh' : '🔇 Tắt tiếng';
   $('bSpeech').setAttribute('aria-pressed', isSpeechEnabled());
-  $('bSpeech').textContent = isSpeechEnabled() ? '🗣️ Đang đọc to' : '🗣️ Đọc to';
+  $('bSpeech').textContent = isSpeechEnabled() ? '🗣️ Giọng đọc: BẬT' : '🗣️ Giọng đọc: TẮT';
 }
 
 $('bSound').onclick = () => {
@@ -814,8 +922,11 @@ $('bSound').onclick = () => {
 $('bSpeech').onclick = () => {
   const nextVal = !isSpeechEnabled();
   setSpeechEnabled(nextVal);
+  try {
+    localStorage.setItem(STORAGE_SPEECH, nextVal ? '1' : '0');
+  } catch {}
   syncAudioBtns();
-  if (nextVal) speakVi('Xin chào bé! Mình cùng học Rubik thật vui nhé!', true);
+  if (nextVal) speakClip('welcome', STATIC_CLIPS.welcome, { force: true });
 };
 
 document.addEventListener('keydown', (e) => {
@@ -842,9 +953,12 @@ document.addEventListener('keydown', (e) => {
 });
 
 /* ---------- Khởi động ---------- */
+onSpeechStateChange(syncSpeechButtons);
+loadVoiceManifest();
 renderPal();
 renderParentGuide();
 syncAudioBtns();
+syncSpeechButtons('');
 updateStarCounter();
 cube.init();
 

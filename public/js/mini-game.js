@@ -4,6 +4,7 @@
  *  2) Đố Vui Ký Hiệu — nhìn khối 3D xoay rồi đoán đúng nước đi.
  */
 import { MOVE_INFO, isSolved, solved } from './cube-engine.js';
+import { STATIC_CLIPS, moveClipId } from './speech-text.js';
 
 const RHYTHMS = {
   P: {
@@ -145,6 +146,9 @@ export class MiniGameController {
     this.rMsgOk = true;
     this.hooks.setBanner(move, `${MOVE_INFO[move].icon} ${MOVE_INFO[move].short}`);
     this.hooks.playClick();
+    if (this.hooks.speakClip) {
+      this.hooks.speakClip(moveClipId(move), MOVE_INFO[move].say);
+    }
     this.hooks.animMove(move, () => {
       if (!this.active || this.token !== myToken) return;
       this.busy = false;
@@ -162,7 +166,11 @@ export class MiniGameController {
           this.hooks.playFanfare();
           this.hooks.confetti();
           this.hooks.awardStar();
-          this.hooks.speak('Tuyệt vời! Bé đã làm đủ 6 vòng và nhận ngôi sao trò chơi!');
+          if (this.hooks.speakClip) {
+            this.hooks.speakClip('game_win', STATIC_CLIPS.game_win);
+          } else {
+            this.hooks.speak('Tuyệt vời! Bé đã làm đủ 6 vòng và nhận ngôi sao trò chơi!');
+          }
           this.render();
           return;
         }
@@ -188,7 +196,11 @@ export class MiniGameController {
         this.hooks.playFanfare();
         this.hooks.confetti();
         this.hooks.awardStar();
-        this.hooks.speak('Xuất sắc! Bé trả lời đúng 5 câu liên tiếp!');
+        if (this.hooks.speakClip) {
+          this.hooks.speakClip('game_win', STATIC_CLIPS.game_win);
+        } else {
+          this.hooks.speak('Xuất sắc! Bé trả lời đúng 5 câu liên tiếp!');
+        }
       } else {
         this.qFeedback = `Đúng rồi! Đó là ${this.qMove} (${info.short})! Chuỗi đúng: ${this.qStreak}/5 ⭐`;
         this.hooks.playStepDing();

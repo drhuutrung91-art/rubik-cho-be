@@ -648,6 +648,66 @@ main {
   font-size: 15px;
   font-weight: 600;
   color: var(--ink);
+  flex: 1;
+}
+
+.seg-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.seg-speak {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 2px solid #9ec2ff;
+  background: #edf4ff;
+  color: #164ea8;
+  display: inline-grid;
+  place-items: center;
+  font-size: 16px;
+  box-shadow: 0 2px 0 #b7d2ff;
+}
+
+.seg-speak.speaking,
+.tip-speak.speaking,
+.read-btn.speaking {
+  background: var(--orange);
+  border-color: var(--orange-dark);
+  color: #fff;
+  box-shadow: 0 3px 0 var(--orange-dark);
+  animation: pulseSpeak 1s ease-in-out infinite alternate;
+}
+
+@keyframes pulseSpeak {
+  from { transform: scale(1); }
+  to { transform: scale(1.04); }
+}
+
+.read-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  margin: 4px 0 12px;
+  min-height: 48px;
+  padding: 10px 16px;
+  border-radius: 16px;
+  border: 2px solid #60a1ff;
+  background: linear-gradient(180deg, #eff6ff 0%, #dbeafe 100%);
+  color: #14469c;
+  font-size: 16px;
+  font-weight: 900;
+  box-shadow: 0 4px 0 #8cb8fa;
+  transition: transform 0.08s ease;
+}
+
+.read-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 #8cb8fa;
 }
 
 /* Chúc mừng & nút nhận sao */
@@ -703,6 +763,28 @@ main {
   font-size: 15px;
   font-weight: 600;
   color: #70264a;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tip-box > span {
+  flex: 1 1 200px;
+}
+
+.tip-speak {
+  flex: none;
+  min-height: 36px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 2px solid #f09bc2;
+  background: #fff;
+  color: #8f2155;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
 }
 
 .opt {

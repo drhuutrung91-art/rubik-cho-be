@@ -1,11 +1,21 @@
 /**
- * Hiệu ứng âm thanh Web Audio API, giọng đọc tiếng Việt (tuỳ chọn) và pháo giấy.
- * Không dùng file âm thanh ngoài, tự động tôn trọng prefers-reduced-motion.
+ * Hiệu ứng âm thanh Web Audio API, giọng đọc cô giáo tiếng Việt (MP3 + dự phòng Web Speech API)
+ * và pháo giấy chúc mừng. Không phụ thuộc thư viện ngoài.
  */
+import { normalizeSpeechText } from './speech-text.js';
 
 let audioCtx = null;
 let soundOn = true;
-let speechOn = false;
+let speechOn = true;
+
+let voiceManifest = null;
+let manifestPromise = null;
+let voiceAudio = null;
+let speakSeq = 0;
+let activeSpeechKey = '';
+let activeOnEnd = null;
+let safetyTimer = 0;
+let speechStateListener = null;
 
 function getCtx() {
   if (!soundOn) return null;
@@ -26,9 +36,7 @@ export function setSoundEnabled(on) {
 
 export function setSpeechEnabled(on) {
   speechOn = !!on;
-  if (!speechOn && window.speechSynthesis) {
-    window.speechSynthesis.cancel();
-  }
+  if (!speechOn) stopSpeech();
 }
 
 export function isSoundEnabled() {
@@ -37,6 +45,191 @@ export function isSoundEnabled() {
 
 export function isSpeechEnabled() {
   return speechOn;
+}
+
+export function onSpeechStateChange(cb) {
+  speechStateListener = cb;
+}
+
+export function getActiveSpeechKey() {
+  return activeSpeechKey;
+}
+
+export function loadVoiceManifest() {
+  if (!manifestPromise) {
+    manifestPromise = fetch('./audio/manifest.json')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        voiceManifest = data && typeof data === 'object' ? data : null;
+        return voiceManifest;
+      })
+      .catch(() => {
+        voiceManifest = null;
+        return null;
+      });
+  }
+  return manifestPromise;
+}
+
+function clearSafetyTimer() {
+  if (safetyTimer) {
+    clearTimeout(safetyTimer);
+    safetyTimer = 0;
+  }
+}
+
+function notifyState() {
+  if (speechStateListener) speechStateListener(activeSpeechKey);
+}
+
+function finishActive(invokeCallback) {
+  clearSafetyTimer();
+  const cb = activeOnEnd;
+  activeOnEnd = null;
+  activeSpeechKey = '';
+  notifyState();
+  if (invokeCallback && cb) cb();
+}
+
+export function stopSpeech() {
+  speakSeq++;
+  clearSafetyTimer();
+  if (voiceAudio) {
+    voiceAudio.onended = null;
+    voiceAudio.onerror = null;
+    try {
+      voiceAudio.pause();
+      voiceAudio.currentTime = 0;
+    } catch {}
+  }
+  if (window.speechSynthesis) {
+    try {
+      window.speechSynthesis.cancel();
+    } catch {}
+  }
+  if (activeSpeechKey || activeOnEnd) {
+    finishActive(false);
+  }
+}
+
+function pickVietnameseVoice() {
+  if (!window.speechSynthesis || !window.speechSynthesis.getVoices) return null;
+  const voices = window.speechSynthesis.getVoices() || [];
+  return (
+    voices.find((v) => /^vi[-_]vn$/i.test(v.lang)) ||
+    voices.find((v) => /^vi/i.test(v.lang)) ||
+    null
+  );
+}
+
+if (typeof window !== 'undefined' && window.speechSynthesis && 'onvoiceschanged' in window.speechSynthesis) {
+  window.speechSynthesis.addEventListener('voiceschanged', () => {
+    pickVietnameseVoice();
+  });
+}
+
+function startSynthesis(rawText, mySeq) {
+  if (mySeq !== speakSeq) return;
+  const text = normalizeSpeechText(rawText);
+  if (!text || !window.speechSynthesis) {
+    finishActive(true);
+    return;
+  }
+  try {
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    const viVoice = pickVietnameseVoice();
+    if (viVoice) u.voice = viVoice;
+    u.lang = 'vi-VN';
+    u.rate = 0.94;
+    u.pitch = 1.06;
+    u.onend = () => {
+      if (mySeq !== speakSeq) return;
+      finishActive(true);
+    };
+    u.onerror = () => {
+      if (mySeq !== speakSeq) return;
+      finishActive(true);
+    };
+    clearSafetyTimer();
+    safetyTimer = setTimeout(() => {
+      if (mySeq !== speakSeq) return;
+      finishActive(true);
+    }, Math.max(4500, text.length * 145));
+    window.speechSynthesis.speak(u);
+  } catch {
+    if (mySeq === speakSeq) finishActive(true);
+  }
+}
+
+export function speakVi(text, optsOrForce = {}) {
+  const opts =
+    typeof optsOrForce === 'boolean' ? { force: optsOrForce } : optsOrForce || {};
+  const { force = false, activeKey = '', onEnd = null } = opts;
+  if (!force && !speechOn) {
+    if (onEnd) onEnd();
+    return false;
+  }
+  stopSpeech();
+  const mySeq = ++speakSeq;
+  activeSpeechKey = activeKey;
+  activeOnEnd = onEnd;
+  notifyState();
+  startSynthesis(text, mySeq);
+  return true;
+}
+
+export function speakClip(clipId, fallbackText, opts = {}) {
+  const { force = false, activeKey = '', onEnd = null } = opts;
+  if (!force && !speechOn) {
+    if (onEnd) onEnd();
+    return false;
+  }
+  stopSpeech();
+  const mySeq = ++speakSeq;
+  activeSpeechKey = activeKey;
+  activeOnEnd = onEnd;
+  notifyState();
+
+  const playWithManifest = (manifest) => {
+    if (mySeq !== speakSeq) return;
+    const filename = manifest && clipId ? manifest[clipId] : null;
+    if (!filename) {
+      startSynthesis(fallbackText, mySeq);
+      return;
+    }
+    if (!voiceAudio) {
+      voiceAudio = new Audio();
+      voiceAudio.preload = 'auto';
+    }
+    voiceAudio.onended = () => {
+      if (mySeq !== speakSeq) return;
+      finishActive(true);
+    };
+    voiceAudio.onerror = () => {
+      if (mySeq !== speakSeq) return;
+      startSynthesis(fallbackText, mySeq);
+    };
+    voiceAudio.src = `./audio/${filename}`;
+    try {
+      const p = voiceAudio.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => {
+          if (mySeq !== speakSeq) return;
+          startSynthesis(fallbackText, mySeq);
+        });
+      }
+    } catch {
+      startSynthesis(fallbackText, mySeq);
+    }
+  };
+
+  if (voiceManifest) {
+    playWithManifest(voiceManifest);
+  } else {
+    loadVoiceManifest().then(playWithManifest);
+  }
+  return true;
 }
 
 export function playClick() {
@@ -88,21 +281,6 @@ export function playFanfare() {
 export function playOops() {
   playNote(260, 0, 0.14, 0.1, 'sine');
   playNote(205, 0.09, 0.18, 0.08, 'sine');
-}
-
-export function speakVi(text, force = false) {
-  if (!force && !speechOn) return;
-  if (!window.speechSynthesis || !text) return;
-  try {
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'vi-VN';
-    u.rate = 0.95;
-    u.pitch = 1.08;
-    window.speechSynthesis.speak(u);
-  } catch {
-    // Bỏ qua nếu trình duyệt không hỗ trợ giọng đọc
-  }
 }
 
 let confettiRaf = 0;
