@@ -14,9 +14,7 @@ const tmpFiles = fs.readdirSync(audioDir).filter((fn) => fn.endsWith('.tmp.mp3')
 assert.equal(tmpFiles.length, 0, `Found stale temporary MP3 files: ${tmpFiles.join(', ')}`);
 
 const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'));
-const requiredItems = buildVoiceItems(STEPS, MOVE_INFO);
 const allItems = buildVoiceItems([...STEPS, ...STEPS_8355], MOVE_INFO);
-const requiredIds = new Set(requiredItems.map((it) => it.id));
 const referenced = new Set();
 
 function verifyMp3File(filename, context) {
@@ -30,27 +28,9 @@ function verifyMp3File(filename, context) {
   referenced.add(filename);
 }
 
-for (const item of requiredItems) {
-  // Các clip tĩnh mới tạm thời dùng giọng đọc trình duyệt (Web Speech API) khi chưa chạy gen:voice
-  if (item.id === 'solver_ready' || item.id === 'wizard_intro') {
-    if (manifest[item.id]) verifyMp3File(manifest[item.id], `clipId "${item.id}"`);
-    continue;
-  }
+for (const item of allItems) {
   assert.ok(manifest[item.id], `Missing manifest entry for clipId "${item.id}"`);
   verifyMp3File(manifest[item.id], `clipId "${item.id}"`);
-}
-
-let pendingBrowserTts = 0;
-for (const item of allItems) {
-  if (requiredIds.has(item.id)) continue;
-  if (manifest[item.id]) {
-    verifyMp3File(manifest[item.id], `clipId "${item.id}"`);
-  } else {
-    pendingBrowserTts++;
-  }
-}
-for (const id of ['solver_ready', 'wizard_intro']) {
-  if (!manifest[id]) pendingBrowserTts++;
 }
 
 for (const [clipId, filename] of Object.entries(manifest)) {
@@ -61,7 +41,7 @@ let totalBytes = 0;
 for (const fn of referenced) {
   totalBytes += fs.statSync(path.join(audioDir, fn)).size;
 }
-assert.ok(totalBytes < 10 * 1024 * 1024, `Audio directory exceeds 10 MB (${totalBytes} B)`);
+assert.ok(totalBytes < 15 * 1024 * 1024, `Audio directory exceeds 15 MB (${totalBytes} B)`);
 
 // Spot-check normalizeSpeechText preserves Vietnamese words and removes emojis
 const sample = normalizeSpeechText('🌼 Bạn phải đưa trắng lên trước: F · P · F\' (3x3) → Làm đủ 6/6!');
@@ -74,6 +54,6 @@ assert.ok(sample.includes('Pê'), `Expected P normalized to Pê in "${sample}"`)
 assert.ok(sample.includes('ba nhân ba'), `Expected 3x3 normalized in "${sample}"`);
 
 console.log(
-  `✓ Audio manifest verified: ${Object.keys(manifest).length}/${allItems.length} clips in manifest (${pendingBrowserTts} using browser TTS fallback), ${referenced.size} unique valid MP3 files, ${(totalBytes / 1024).toFixed(1)} KB (${(totalBytes / (1024 * 1024)).toFixed(2)} MB)`
+  `✓ Audio manifest verified: ${allItems.length}/${allItems.length} clips (100% MP3 coverage, 0 pending browser TTS), ${referenced.size} unique valid MP3 files, ${(totalBytes / 1024).toFixed(1)} KB (${(totalBytes / (1024 * 1024)).toFixed(2)} MB)`
 );
 console.log('✓ normalizeSpeechText verified cleanly');

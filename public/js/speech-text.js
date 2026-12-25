@@ -17,6 +17,8 @@ export const STATIC_CLIPS = {
   mine_solved: 'Ôi giỏi quá! Bé đã tự xoay hoàn thành cả khối Rubik rồi!',
   solver_ready: 'Mình tìm ra cách giải rồi nè bé! Mình cùng xoay từng bước thật chậm nhé!',
   wizard_intro: 'Bé ơi, con nhìn khối Rubik của mình rồi chọn hình giống nhất nhé!',
+  welcome_pick: 'Chào bé yêu! Hôm nay bé muốn học từ đầu, chơi vuốt khối, hay giải khối trên tay nào?',
+  hold_check_ok: 'Cầm chuẩn rồi! Giờ mình cùng bắt đầu xoay thật vui nhé!',
 };
 
 /**

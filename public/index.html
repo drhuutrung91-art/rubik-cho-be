@@ -21,7 +21,8 @@
     </div>
     <div class="top-actions">
       <div class="star-pill" aria-live="polite" title="Số ngôi sao bé đã sưu tầm">⭐ <span id="starCount">0/14</span></div>
-      <button type="button" class="chip-btn" id="bKidsFocus" aria-pressed="false">🐣 Bé tự học</button>
+      <button type="button" class="chip-btn" id="bStartHome">🏠 Bắt đầu</button>
+      <button type="button" class="chip-btn" id="bKidsFocus" aria-pressed="true">📋 Hiện đầy đủ</button>
       <button type="button" class="chip-btn" id="bDaily" title="Nhiệm vụ hằng ngày &amp; bộ áo khối Rubik">🔥 <span id="streakCount">0</span></button>
       <button type="button" class="chip-btn" id="bParentSettings" aria-pressed="false">⚙️ Ba mẹ chọn</button>
       <button type="button" class="chip-btn" id="bSound" aria-pressed="true">🔊 Âm thanh</button>
@@ -244,6 +245,56 @@
         <input type="checkbox" id="skinUnlockAll">
         <span>Ba mẹ mở khóa sẵn tất cả bộ áo cho bé</span>
       </label>
+    </div>
+  </div>
+
+  <!-- Modal chào đón & kiểm tra cầm khối 3 giây cho bé -->
+  <div class="modal-bg" id="welcomeModal" hidden role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
+    <div class="modal-card welcome-card">
+      <div id="welcomeStep1">
+        <div class="welcome-mascot" aria-hidden="true">🐣</div>
+        <h2 id="welcomeTitle">Chào bé! Hôm nay bé muốn làm gì?</h2>
+        <div class="welcome-cards">
+          <button type="button" class="welcome-card-btn w-learn" id="wBtnLearn">
+            <span class="wc-em">🐣</span>
+            <span><strong>Học từ đầu — Siêu dễ</strong><small>Bắt đầu từ bài 1, có cô giáo đọc từng bước</small></span>
+          </button>
+          <button type="button" class="welcome-card-btn w-swipe" id="wBtnSwipe">
+            <span class="wc-em">✋</span>
+            <span><strong>Chơi vuốt khối 3D</strong><small>Tự tay vuốt trên khối theo mũi tên siêu vui</small></span>
+          </button>
+          <button type="button" class="welcome-card-btn w-solve" id="wBtnSolve">
+            <span class="wc-em">📷</span>
+            <span><strong>Giải khối trên tay bé</strong><small>Quét camera hoặc tô màu để máy chỉ từng bước</small></span>
+          </button>
+        </div>
+        <button type="button" class="welcome-skip" id="wBtnSkip">Để sau, vào thẳng trang</button>
+      </div>
+
+      <div id="welcomeStep2" hidden>
+        <div class="welcome-mascot" aria-hidden="true">🙌</div>
+        <h2>Kiểm tra nhanh 3 giây: Bé cầm khối đúng chưa?</h2>
+        <p class="modal-lead">Bé xoay nhẹ khối Rubik trên tay sao cho đúng 3 màu này nhé:</p>
+        <div class="hold-check-grid">
+          <div class="hold-tile">
+            <span class="hold-swatch" style="background:#ffd500"></span>
+            <strong>☀️ Mặt TRÊN</strong>
+            <small>Màu VÀNG</small>
+          </div>
+          <div class="hold-tile">
+            <span class="hold-swatch" style="background:#00a859"></span>
+            <strong>🌿 Mặt TRƯỚC</strong>
+            <small>XANH LÁ (quay về bé)</small>
+          </div>
+          <div class="hold-tile">
+            <span class="hold-swatch" style="background:#ffffff"></span>
+            <strong>❄️ Mặt DƯỚI</strong>
+            <small>Màu TRẮNG</small>
+          </div>
+        </div>
+        <button type="button" class="solve-btn welcome-ok-btn" id="wBtnHoldOk">✅ Con cầm đúng rồi! Bắt đầu thôi!</button>
+        <button type="button" class="welcome-skip" id="wBtnBack">← Chọn lại</button>
+      </div>
     </div>
   </div>
 

@@ -89,6 +89,7 @@ const STORAGE_METHOD = 'rubik-kids-method';
 const STORAGE_STYLE = 'rubik-kids-style';
 const STORAGE_PLAYMODE = 'rubik-kids-playmode';
 const STORAGE_FOCUS = 'rubik-kids-focus';
+const STORAGE_WELCOMED = 'rubik-kids-welcomed';
 
 const ALLOWED_METHODS = ['8355', '7step', 'wizard', 'conventions'];
 const LEARN_METHODS = ['8355', '7step'];
@@ -179,9 +180,9 @@ let lastGuideSpeech = '';
 let lastConvNote = 'Chạm bất kỳ nút xoay nào bên dưới để xem khối 3D xoay trực tiếp ngay bên cạnh!';
 
 let dailyState = loadDailyState(typeof localStorage !== 'undefined' ? localStorage : null, getTodayKey());
-let kidsFocusOn = false;
+let kidsFocusOn = true;
 try {
-  kidsFocusOn = localStorage.getItem(STORAGE_FOCUS) === '1';
+  if (localStorage.getItem(STORAGE_FOCUS) === '0') kidsFocusOn = false;
 } catch {}
 let parentToolbarOpen = false;
 let swipePracticeOn = false;
@@ -335,7 +336,10 @@ function applyFocusMode(on, announce = false) {
   const btn = $('bKidsFocus');
   if (btn) {
     btn.setAttribute('aria-pressed', String(kidsFocusOn));
-    btn.textContent = kidsFocusOn ? '🐣 Bé tự học: BẬT' : '🐣 Bé tự học';
+    btn.textContent = kidsFocusOn ? '📋 Hiện đầy đủ' : '🐣 Gọn cho bé';
+  }
+  if ($('bPlay') && !playing && idx === 0 && cas) {
+    $('bPlay').textContent = kidsFocusOn && playMode === 'step' ? '▶ Bước tiếp' : '▶ Chạy';
   }
   if (!kidsFocusOn) {
     parentToolbarOpen = false;
@@ -1304,7 +1308,9 @@ function update(opts = {}) {
       ? '↻ Xem lại'
       : idx > 0 && playMode === 'step'
         ? `▶ Tiếp tục (${idx + 1}/${flat.length})`
-        : '▶ Chạy';
+        : kidsFocusOn && playMode === 'step'
+          ? '▶ Bước tiếp'
+          : '▶ Chạy';
   syncLessonControlsForPractice();
 }
 
@@ -3120,6 +3126,78 @@ $('bKidsFocus').onclick = () => {
   applyFocusMode(!kidsFocusOn, true);
 };
 
+function openWelcomeModal(speak = true) {
+  const s1 = $('welcomeStep1');
+  const s2 = $('welcomeStep2');
+  if (s1) s1.hidden = false;
+  if (s2) s2.hidden = true;
+  const m = $('welcomeModal');
+  if (m) m.hidden = false;
+  if (speak && isSpeechEnabled()) {
+    speakClip('welcome_pick', STATIC_CLIPS.welcome_pick);
+  }
+}
+
+function closeWelcomeModal(markDone = true) {
+  const m = $('welcomeModal');
+  if (m) m.hidden = true;
+  if (markDone) {
+    try {
+      localStorage.setItem(STORAGE_WELCOMED, '1');
+    } catch {}
+  }
+}
+
+function switchLearnMethodToStart(enableSwipe = false) {
+  lastLearnMethod = '8355';
+  currentMethod = '8355';
+  try {
+    localStorage.setItem(STORAGE_METHOD, '8355');
+  } catch {}
+  const list = activeSteps('8355');
+  selectStep(list[0], 0);
+  if (enableSwipe) toggleSwipePractice(true);
+}
+
+$('bStartHome').onclick = () => {
+  playClick();
+  openWelcomeModal(true);
+};
+$('wBtnLearn').onclick = () => {
+  playClick();
+  $('welcomeStep1').hidden = true;
+  $('welcomeStep2').hidden = false;
+};
+$('wBtnBack').onclick = () => {
+  playClick();
+  $('welcomeStep2').hidden = true;
+  $('welcomeStep1').hidden = false;
+};
+$('wBtnHoldOk').onclick = () => {
+  closeWelcomeModal(true);
+  switchLearnMethodToStart(false);
+  playStepDing();
+  if (isSpeechEnabled()) {
+    speakClip('hold_check_ok', STATIC_CLIPS.hold_check_ok);
+  }
+};
+$('wBtnSwipe').onclick = () => {
+  closeWelcomeModal(true);
+  switchLearnMethodToStart(true);
+};
+$('wBtnSolve').onclick = () => {
+  closeWelcomeModal(true);
+  playClick();
+  selectStep(mineStep);
+};
+$('wBtnSkip').onclick = () => {
+  playClick();
+  closeWelcomeModal(true);
+};
+$('welcomeModal').addEventListener('click', (e) => {
+  if (e.target === $('welcomeModal')) closeWelcomeModal(true);
+});
+
 $('bParentSettings').onclick = () => {
   parentToolbarOpen = !parentToolbarOpen;
   const tb = document.querySelector('.mode-toolbar');
@@ -3392,6 +3470,7 @@ document.addEventListener('keydown', (e) => {
     closeRescueModal();
     closeScanModal();
     closeDailyModal();
+    closeWelcomeModal(true);
     return;
   }
   if (e.target.closest('input,textarea') || isPanelSpecial() || step.mode === 'game' || (practice && practice.active)) {
@@ -3461,4 +3540,12 @@ if (currentMethod === 'wizard') {
   } catch {}
   const list = activeSteps(currentMethod);
   selectStep(list.find((s) => s.id === startId) || list[0]);
+}
+
+let welcomed = false;
+try {
+  welcomed = localStorage.getItem(STORAGE_WELCOMED) === '1';
+} catch {}
+if (!welcomed) {
+  openWelcomeModal(false);
 }

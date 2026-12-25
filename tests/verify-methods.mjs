@@ -114,6 +114,13 @@ function assertNoAnhWord(text, ctx) {
   assert.ok(!/(^|[^a-zà-ỹ])anh([^a-zà-ỹ]|$)/i.test(text), `Found forbidden pronoun "anh" in ${ctx}: "${text}"`);
 }
 
+function assertNoJargon(text, ctx) {
+  assert.ok(
+    !/\b(DFR|UFR|UFL|UBR|UBL|R U' R'|F' U F|U P T|z2|y'|D'|U'|F2|R' D' R)\b/.test(text),
+    `Found adult cubing jargon in 8355 prose ${ctx}: "${text}"`
+  );
+}
+
 // ------------------------------------------------------------
 // 1. Test shown() masks 7 and 8
 // ------------------------------------------------------------
@@ -156,12 +163,19 @@ function assertNoAnhWord(text, ctx) {
     assertNoAnhWord(step.title, step.id);
     assertNoAnhWord(step.goal, step.id);
     assertNoAnhWord(step.tip, step.id);
-    step.how.forEach((line, i) => assertNoAnhWord(line, `${step.id}.how[${i}]`));
+    assertNoJargon(step.title, step.id);
+    assertNoJargon(step.goal, step.id);
+    assertNoJargon(step.tip, step.id);
+    step.how.forEach((line, i) => {
+      assertNoAnhWord(line, `${step.id}.how[${i}]`);
+      assertNoJargon(line, `${step.id}.how[${i}]`);
+    });
     assert.ok(step.cases.length >= 3, `Step ${step.id} should have at least 3 cases`);
 
     for (const cas of step.cases) {
       assert.ok(cas.name && Array.isArray(cas.segs) && cas.segs.length > 0);
       assertNoAnhWord(cas.name, `${step.id}/${cas.name}`);
+      assertNoJargon(cas.name, `${step.id}/${cas.name}`);
       if (cas.setup != null) {
         assertValidTokens(cas.setup, `${step.id}/${cas.name} setup`);
       }
@@ -169,6 +183,7 @@ function assertNoAnhWord(text, ctx) {
       for (const [mv, note] of cas.segs) {
         assertValidTokens(mv, `${step.id}/${cas.name}`);
         assertNoAnhWord(note, `${step.id}/${cas.name} note`);
+        assertNoJargon(note, `${step.id}/${cas.name} note`);
         seqParts.push(mv);
       }
       const sol = moves(seqParts.join(' ')).join(' ');
@@ -184,7 +199,7 @@ function assertNoAnhWord(text, ctx) {
       if (step.id === 'e0') {
         if (cas.setup == null) {
           assert.equal(isSolved(st0), true, `e0 "${cas.name}" should start solved`);
-          if (cas.name.includes('P × 6')) {
+          if (cas.name.includes('6 lần') || cas.name.includes('P × 6')) {
             assert.equal(isSolved(st1), true, 'e0 P × 6 must finish solved');
           }
         } else {
