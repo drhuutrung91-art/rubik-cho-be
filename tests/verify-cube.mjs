@@ -12,11 +12,12 @@ import {
   isSolved,
   moves,
   relink,
+  shown,
   solved,
   toks,
   validate,
 } from '../public/js/cube-engine.js';
-import { STEPS } from '../public/js/lessons.js';
+import { METHOD_COMPARISON, PRACTICE_TIPS, STEPS, SUNE_U } from '../public/js/lessons.js';
 
 function stickerAt(s, p, n) {
   return s.find((t) => t.p[0] === p[0] && t.p[1] === p[1] && t.p[2] === p[2] && t.n[0] === n[0] && t.n[1] === n[1] && t.n[2] === n[2]);
@@ -71,8 +72,26 @@ function checkYellowCross(s) {
   }
 }
 
-function checkCornersPositioned(s) {
+function checkYellowCrossMatched(s) {
   checkYellowCross(s);
+  const upEdges = [
+    [0, 1, 1],
+    [0, 1, -1],
+    [1, 1, 0],
+    [-1, 1, 0],
+  ];
+  for (const p of upEdges) {
+    const sideN = [p[0], 0, p[2]];
+    assert.equal(
+      stickerAt(s, p, sideN).c,
+      stickerAt(s, sideN, sideN).c,
+      `Side color of top edge ${p} must match center`
+    );
+  }
+}
+
+function checkCornersPositioned(s) {
+  checkYellowCrossMatched(s);
   const topCorners = [
     [1, 1, 1],
     [1, 1, -1],
@@ -112,10 +131,33 @@ for (const m of allBasic) {
 }
 console.log(`✓ Test 2: All ${allBasic.length} move/inverse pairs cancel cleanly`);
 
-// 3. P x 6 and T x 6 identity
+// 3. P x 6, T x 6, M slice direction & identities, and shown() masks 5/9/10/11
 assert.equal(isSolved(apply(solved(), 'P P P P P P')), true, 'P x 6 must be solved');
 assert.equal(isSolved(apply(solved(), 'T T T T T T')), true, 'T x 6 must be solved');
-console.log('✓ Test 3: P × 6 and T × 6 both return solved cube');
+assert.equal(isSolved(apply(solved(), 'M M M M')), true, 'M x 4 must be solved');
+assert.equal(isSolved(apply(solved(), "M M'")), true, "M M' must be solved");
+assert.equal(isSolved(apply(solved(), 'M2 M2')), true, 'M2 M2 must be solved');
+{
+  const sM = apply(solved(), 'M');
+  const sL = apply(solved(), 'L');
+  assert.equal(stickerAt(sM, [0, 0, 1], [0, 0, 1]).c, 'Y', 'M must pull U center down to F');
+  assert.equal(stickerAt(sL, [-1, 0, 1], [0, 0, 1]).c, 'Y', 'L must pull top-front-left down to F');
+  assert.equal(stickerAt(sM, [0, 1, 0], [0, 1, 0]).c, 'B', 'M must bring B center up to U');
+  for (const tok of ['M', "M'", 'M2']) {
+    assert.ok(MOVE_INFO[tok], `Missing MOVE_INFO for ${tok}`);
+  }
+}
+{
+  const s = solved();
+  assert.equal(s.filter((t) => shown(t, 5, true)).length, 42, 'mask 5: F2L (34) + 4 yellow cross edges (8) = 42 stickers');
+  assert.equal(s.filter((t) => shown(t, 9, true)).length, 18, 'mask 9: 6 centers + left wall minus L center (12) = 18 stickers');
+  assert.equal(s.filter((t) => shown(t, 10, true)).length, 30, 'mask 10: 6 centers + left & right walls minus L/R centers (24) = 30 stickers');
+  assert.equal(s.filter((t) => shown(t, 11, true)).length, 42, 'mask 11: mask 10 (30) + 4 top corners (12) = 42 stickers');
+  for (const m of [5, 9, 10, 11]) {
+    assert.equal(s.filter((t) => shown(t, m, false)).length, 54, `mask ${m} with greyOn=false must show all 54`);
+  }
+}
+console.log('✓ Test 3: P × 6, T × 6, M slice direction/inverses, and masks 5/9/10/11 verified');
 
 // 4. Verify every token in every lesson exists in MOVE_INFO and MV, and verify every case mathematically
 let verifiedCases = 0;
@@ -153,15 +195,33 @@ for (const step of STEPS) {
     apply(st, sol);
     if (step.id === '1') checkWhiteCross(st);
     else if (step.id === '2') checkBottomLayer(st);
-    else if (step.id === '3') checkF2L(st);
-    else if (step.id === '4') checkYellowCross(st);
-    else if (step.id === '5') checkCornersPositioned(st);
-    else if (step.id === '6') checkYellowFace(st);
+    else if (step.id === '3') {
+      assert.ok(!tokens.includes('y') && !tokens.includes("y'"), `Step 3 case "${cas.name}" must not need cube rotation y`);
+      checkF2L(st);
+    } else if (step.id === '4') checkYellowCross(st);
+    else if (step.id === '5') checkYellowCrossMatched(st);
+    else if (step.id === '6') checkCornersPositioned(st);
     else if (step.id === '7') assert.equal(isSolved(st), true, `Step 7 case "${cas.name}" must solve full cube`);
     verifiedCases++;
   }
 }
-console.log(`✓ Test 4: All ${verifiedCases} lesson cases across demo + Steps 1–7 verified mathematically`);
+assert.equal(SUNE_U, "R U R' U R U2 R' U");
+assert.equal(METHOD_COMPARISON.length, 3, 'METHOD_COMPARISON must have 3 methods');
+assert.deepEqual(METHOD_COMPARISON.map((m) => m.id), ['7step', '8355', 'roux']);
+assert.equal(PRACTICE_TIPS.length, 2, 'PRACTICE_TIPS must have 2 tips');
+const jargonRe = /\b(DFR|UFR|UFL|UBR|UBL|CMLL|LSE|EOLR|F2L|OLL|PLL)\b/;
+const anhRe = /(^|[^a-zà-ỹ])anh([^a-zà-ỹ]|$)/i;
+for (const m of METHOD_COMPARISON) {
+  const txt = `${m.badge} ${m.name} ${m.formulas} ${m.strength} ${m.bestFor}`;
+  assert.ok(!jargonRe.test(txt), `Jargon in METHOD_COMPARISON.${m.id}: ${txt}`);
+  assert.ok(!anhRe.test(txt), `Forbidden pronoun in METHOD_COMPARISON.${m.id}: ${txt}`);
+}
+for (const tip of PRACTICE_TIPS) {
+  const txt = `${tip.title} ${tip.desc}`;
+  assert.ok(!jargonRe.test(txt), `Jargon in PRACTICE_TIPS: ${txt}`);
+  assert.ok(!anhRe.test(txt), `Forbidden pronoun in PRACTICE_TIPS: ${txt}`);
+}
+console.log(`✓ Test 4: All ${verifiedCases} lesson cases (J Perm LBL Steps 1–7) + METHOD_COMPARISON + PRACTICE_TIPS verified`);
 
 // 5. Validation error tests
 {

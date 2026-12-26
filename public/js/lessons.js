@@ -6,6 +6,7 @@ import { counts5, inv, twistSeq } from './cube-engine.js';
 
 export const A = "F P F'";
 export const S = "R U R' U R U2 R'";
+export const SUNE_U = "R U R' U R U2 R' U";
 export const UA = "R U' R U R U R U' R' U' R2";
 export const NK = "U R U' L' U R' U' L";
 export const E7 = "P P U P P U T T U' T T U'";
@@ -217,9 +218,10 @@ export const STEPS = [
     title: 'Bước 3 · Xây Tầng Giữa Thật Đẹp',
     goal: 'Lấp đầy 4 viên cạnh ở tầng giữa bằng những bạn KHÔNG có màu vàng.',
     how: [
-      'Tìm một cạnh ở tầng trên không có màu vàng. Xoay U ghép màu mặt trước thẳng với tâm tạo hình chữ T ngược.',
-      'Muốn bạn ấy đi sang PHẢI: làm U · P · T (Gạt U, Tay Phải, Tay Trái).',
-      "Muốn bạn ấy đi sang TRÁI: xoay cả khối y', làm U' · T · P, rồi xoay lại y.",
+      'Tìm một cạnh ở tầng trên không có màu vàng. Xoay tầng trên (U) ghép màu mặt trước thẳng với ô tâm tạo hình chữ T ngược.',
+      "Muốn bạn ấy đi sang PHẢI (không cần xoay cả khối!): làm U · R · U' · R' rồi U' · F' · U · F.",
+      "Muốn bạn ấy đi sang TRÁI (không cần xoay cả khối!): làm U' · L' · U · L rồi U · F · U' · F'.",
+      'Nếu bạn cạnh đã ngồi trong khe nhưng bị ngược màu: đẩy bạn lên tầng trên, gạt U2 đưa về trước rồi đưa xuống lại nha!',
     ],
     Y: Y13,
     mask: 3,
@@ -227,27 +229,23 @@ export const STEPS = [
       {
         name: 'Cho bạn đi sang phải',
         segs: [
-          ['U', 'Bạn xanh lá–cam: mặt trước trùng tâm xanh lá, màu cam ở trên → đi sang nhà bên phải! Gạt U trước.'],
-          ['P', 'Tay Phải P: mở cửa khe trước-phải lên đón bạn.'],
-          ['T', 'Tay Trái T: nắm tay cặp đôi đưa nhẹ vào khe. Xong!'],
+          ["U R U' R'", "Bạn xanh lá–cam: mặt trước trùng tâm xanh lá, màu cam ở trên → đi sang bên phải! Gạt U, đẩy phải lên, trả U', kéo phải xuống."],
+          ["U' F' U F", "Không cần xoay cả khối đâu! Gạt U', mở mặt trước qua trái, trả U, khép mặt trước về — bạn đã vào khe cực gọn!"],
         ],
       },
       {
         name: 'Cho bạn đi sang trái',
         segs: [
-          ["y'", "Bạn xanh lá–đỏ muốn sang nhà bên trái. Xoay cả khối (y') để nhà bên trái quay ra trước."],
-          ["U'", "Gạt U' đẩy bạn ấy tránh qua một bên."],
-          ['T', 'Tay Trái T trước nè.'],
-          ['P', 'Tay Phải P — ghép bạn vào khe cực gọn!'],
-          ['y', 'Xoay cả khối về lại như cũ (xanh lá ở trước).'],
+          ["U' L' U L", "Bạn xanh lá–đỏ muốn đi sang bên trái! Gạt U', đẩy trái lên, trả U, kéo trái xuống — tay giữ nguyên mặt xanh lá nha!"],
+          ["U F U' F'", "Gạt U, xoay mặt trước qua phải, trả U', khép mặt trước về — xong siêu nhanh luôn!"],
         ],
       },
       {
         name: 'Bạn vào nhà nhưng bị ngược',
         segs: [
-          ['U P T', 'Bạn xanh lá–cam ngồi nhầm chiều trong khe rồi. Làm U · P · T một lần để đẩy bạn ấy lên tầng trên.'],
-          ['U', 'Gạt U ghép lại thành chữ T ngược ở mặt trước.'],
-          ['U P T', 'Lần này làm U · P · T — bạn ấy đã ngồi ngay ngắn đúng màu!'],
+          ["U R U' R' U' F' U F", 'Bạn xanh lá–cam đang ngồi ngược trong khe phải. Làm 1 lần nhịp đi phải để đẩy bạn ấy nhảy lên tầng trên!'],
+          ['U2', 'Bạn ấy đang đứng ở phía sau → gạt U2 đưa bạn vòng về ngay mặt trước thành chữ T ngược.'],
+          ["U R U' R' U' F' U F", 'Lần này làm lại nhịp đi phải — ting! Bạn xanh lá–cam ngồi ngay ngắn đúng màu rồi!'],
         ],
       },
     ],
@@ -296,48 +294,93 @@ export const STEPS = [
   },
   {
     id: '5',
+    emoji: '🌈',
+    tab: 'Khớp Cạnh',
+    shortTitle: 'Bước 5',
+    title: 'Bước 5 · Khớp Màu 4 Cạnh Dấu Cộng Vàng',
+    goal: 'Xoay tầng trên và đổi chỗ để cả 4 bạn cạnh của dấu cộng vàng đều trùng màu với 4 ô tâm xung quanh!',
+    how: [
+      'Gạt thử tầng trên (U) cho tới khi có ít nhất 2 bạn cạnh trùng màu với mặt bên (nếu cả 4 trùng luôn thì qua Bước 6 ngay!).',
+      '2 cạnh kề nhau trùng màu: đặt 1 bạn ở PHÍA SAU và 1 bạn ở BÊN PHẢI.',
+      "Đọc câu thần chú quen thuộc: R · U · R' · U · R · U2 · R' rồi gạt thêm 1 cái U ở cuối!",
+      '2 cạnh đối diện trùng màu: làm thần chú 1 lần, gạt U tìm 2 bạn kề nhau, đặt ra sau–phải rồi làm thêm 1 lần là xong!',
+    ],
+    Y: '',
+    mask: 5,
+    cases: [
+      {
+        name: '2 cạnh kề nhau trùng màu',
+        setup: inv(SUNE_U),
+        segs: [
+          [S, "Hai bạn cạnh ở Sau và Phải đã trùng màu rồi! Giữ yên vị trí đó rồi làm: R · U · R' · U · R · U2 · R'."],
+          ['U', 'Thêm 1 cái gạt tầng trên (U) ở cuối — ting! Cả 4 bạn cạnh dấu cộng đều khớp màu rồi!'],
+        ],
+      },
+      {
+        name: '2 cạnh đối diện trùng màu',
+        setup: inv(`${SUNE_U} U' y' ${SUNE_U} y`),
+        segs: [
+          [SUNE_U, 'Hai bạn Trước và Sau đang trùng màu (đối diện nhau). Làm thần chú lần 1 để đổi thế nhé!'],
+          ["U'", "Gạt thử U' — kìa, 2 bạn Trước và Phải đã trùng màu kề nhau rồi!"],
+          ["y'", 'Xoay cả khối sang phải để đưa 2 bạn trùng màu về đúng chỗ Sau và Phải nha.'],
+          [SUNE_U, 'Làm thần chú thêm 1 lần nữa — cả 4 bạn cạnh đều trùng màu luôn!'],
+          ['y', 'Quay khối về lại mặt xanh lá trước mặt cho dễ nhìn nè.'],
+        ],
+      },
+      {
+        name: 'Chỉ cần xoay tầng trên',
+        setup: inv('U'),
+        segs: [
+          ['U', 'Ối, 4 bạn cạnh đúng thứ tự hết rồi! Bé chỉ cần gạt nhẹ tầng trên U là cả 4 khớp màu ngay!'],
+        ],
+      },
+    ],
+    tip: 'Câu thần chú này chỉ đổi 2 bạn cạnh trước và trái thôi — hai bạn ở sau và phải đứng yên ngoan lắm!',
+  },
+  {
+    id: '6',
     emoji: '🎯',
     tab: 'Góc Đúng Phòng',
-    shortTitle: 'Bước 5',
-    title: 'Bước 5 · Đưa 4 Bạn Góc Vàng Về Đúng Phòng',
-    goal: 'Cho cả 4 bạn góc tầng trên đứng đúng góc nhà của mình. Lúc này màu vàng chưa cần ngửa lên đâu nhé!',
+    shortTitle: 'Bước 6',
+    title: 'Bước 6 · Đưa 4 Bạn Góc Vàng Về Đúng Phòng',
+    goal: 'Cho cả 4 bạn góc tầng trên đứng đúng góc nhà của mình mà vẫn giữ 4 cạnh dấu cộng vàng trùng màu!',
     how: [
       '“Đúng phòng” nghĩa là 3 màu của bạn góc trùng với 3 màu mặt xung quanh (dù đang xoay nghiêng cũng được).',
-      'Xoay U thử tìm đúng 1 bạn góc đứng đúng phòng (nếu cả 4 đều đúng thì qua bước 6 luôn!).',
-      "Đặt bạn đúng phòng đó ở góc trên-trước-phải, rồi làm: U · R · U' · L' · U · R' · U' · L.",
-      'Không thấy bạn nào đứng đúng: cứ làm 1 lần bất kỳ rồi tìm lại nha.',
+      'Đừng xoay tầng trên (U) nữa nha — vì 4 cạnh dấu cộng đã trùng màu rồi! Cứ xoay cả khối để tìm 1 bạn góc đúng phòng.',
+      "Đặt bạn đúng phòng đó ở góc trên–trước–phải, rồi làm: U · R · U' · L' · U · R' · U' · L.",
+      'Chưa thấy bạn nào đúng phòng: cứ làm 1 lần bất kỳ rồi tìm lại nha.',
     ],
-    Y: UA + ' ' + inv(twistSeq([2, 4, 0, 0])),
-    mask: 6,
+    Y: inv(twistSeq([2, 4, 0, 0])),
+    mask: 0,
     cases: [
       {
         name: '1 góc đúng phòng · làm 1 lần',
         segs: [
           [
             NK,
-            "Bạn góc trên-trước-phải đang đúng phòng rồi. Giữ bạn ấy đứng yên, làm: U (qua trái) – Phải lên – U' (về phải) – Trái lên – U – Phải xuống – U' – Trái xuống!",
+            "Bạn góc trên–trước–phải đang đúng phòng rồi. Giữ bạn ấy đứng yên, làm: U (qua trái) – Phải lên – U' (về phải) – Trái lên – U – Phải xuống – U' – Trái xuống!",
           ],
         ],
       },
       {
         name: '1 góc đúng phòng · làm 2 lần',
         segs: [
-          [NK, 'Làm lần 1 để 3 bạn góc kia đổi vòng cho nhau.'],
+          [NK, 'Làm lần 1 để 3 bạn góc kia đổi vòng cho nhau (4 cạnh dấu cộng vẫn đứng yên nguyên vẹn!).'],
           [NK, 'Chưa tới đúng phòng thì bé làm thêm 1 lần nữa nhé, giữ nguyên cách cầm!'],
         ],
       },
       {
         name: 'Xoay U tìm góc đúng trước',
         segs: [
-          ["U'", "Chưa thấy bạn nào đúng phòng? Gạt thử U' — kìa, bạn góc trên-trước-phải đúng phòng rồi!"],
-          [NK, 'Giờ làm công thức đổi vòng là xong!'],
+          ["U'", "Nhìn thử xem 4 cạnh bị lệch 1 nấc nè. Bé gạt U' cho 4 cạnh trùng màu lại — kìa, bạn góc trên–trước–phải cũng đúng phòng luôn!"],
+          [NK, 'Giờ làm công thức đổi vòng 1 lần là cả 4 bạn góc về đúng phòng ngay!'],
         ],
       },
       {
         name: 'Chưa thấy góc nào đúng',
         segs: [
-          [NK, 'Xoay U thế nào cũng chưa có đúng 1 bạn → làm công thức 1 lần ở góc bất kỳ nhé.'],
-          ['y2', 'Nhìn kìa, giờ góc sau-trái đã đúng phòng! Xoay cả khối (y2) đưa bạn ấy về trên-trước-phải.'],
+          [NK, 'Chưa có bạn góc nào đúng phòng → làm công thức 1 lần ở góc bất kỳ nhé.'],
+          ['y2', 'Nhìn kìa, giờ góc sau–trái đã đúng phòng! Xoay cả khối (y2) đưa bạn ấy về trên–trước–phải.'],
           [NK, 'Làm công thức lần 1.'],
           [NK, 'Làm lần 2 — cả 4 bạn góc đều về đúng phòng!'],
           ['y2', 'Quay khối về lại hướng xanh lá trước mặt.'],
@@ -347,26 +390,27 @@ export const STEPS = [
     tip: 'Bé bấm nút “🔄 Mặt sau” ở góc trên khối Rubik để ngó xem các bạn góc phía sau có đúng phòng chưa nha!',
   },
   {
-    id: '6',
-    emoji: '☀️',
-    tab: 'Mặt Vàng',
-    shortTitle: 'Bước 6',
-    title: 'Bước 6 · Thắp Sáng Ông Mặt Trời Vàng',
-    goal: 'Xoay tất cả các bạn góc cho màu vàng sáng rực mặt trên — chỉ cần mỗi nhịp Tay Phải P thôi!',
+    id: '7',
+    emoji: '🏆',
+    tab: 'Chiến thắng!',
+    shortTitle: 'Bước 7',
+    title: 'Bước 7 · Xoay Góc Vàng Về Đích!',
+    goal: 'Bước cuối cùng siêu kỳ diệu! Chỉ cần nhịp Tay Phải P và gạt đáy D để xoay đúng chiều 4 góc vàng — HOÀN THÀNH CẢ KHỐI!',
     how: [
-      'Lật úp cả khối (z2) cho mặt Vàng xuống đất.',
-      'Nhìn góc Dưới–Trước–Phải: chưa có màu vàng úp xuống đất thì bé lặp Tay Phải P (2 hoặc 4 lần).',
-      'Chỉ gạt mặt đáy D để đón góc tiếp theo vào chỗ đó. Xong góc cuối là trên tự đẹp lại!',
+      'Lật úp cả khối (z2) cho mặt Vàng xuống đất, mặt Trắng lên trời.',
+      'Nhìn góc Dưới–Trước–Phải: chưa có màu vàng úp xuống đất thì bé lặp nhịp Tay Phải P (2 hoặc 4 lần).',
+      'Chỉ gạt mặt đáy D để đón góc tiếp theo vào chỗ đó — TUYỆT ĐỐI đừng xoay cả khối nha!',
+      'Đừng dừng giữa chừng khi thấy khối hơi rối — làm đủ 4 góc là tự khớp đẹp ngay!',
     ],
     Y: '',
-    mask: 4,
+    mask: 0,
     cases: [
       [0, 2, 2, 2],
       [2, 4, 2, 4],
       [2, 4, 0, 0],
       [2, 0, 4, 0],
     ].map((c, i) => {
-      const setup = UA + ' ' + inv(twistSeq(c));
+      const setup = inv(twistSeq(c));
       return {
         name: [
           'Có 1 góc vàng sẵn ở trên',
@@ -378,46 +422,7 @@ export const STEPS = [
         segs: build5(counts5(setup)),
       };
     }),
-    tip: 'Quy tắc vàng siêu quan trọng: lúc đang làm ở bước này, thấy 2 tầng trên bị rối thì CỨ BÌNH TĨNH làm tiếp cho hết 4 góc. Đừng xoay cả khối nha!',
-  },
-  {
-    id: '7',
-    emoji: '🏆',
-    tab: 'Chiến thắng!',
-    shortTitle: 'Bước 7',
-    title: 'Bước 7 · Hoàn Thành Cả Khối Rubik!',
-    goal: 'Bước cuối cùng! Đưa 4 bạn cạnh tầng trên về đúng chỗ bằng Tay Phải P và Tay Trái T — giải xong cả khối!',
-    how: [
-      'Nếu đã có 1 mặt bên hoàn chỉnh đủ màu, bé đặt mặt đó ở PHÍA SAU.',
-      "Đọc nhịp vui tai: P P · U · P P · U · T T · U' · T T · U'.",
-      'Làm 1 hoặc 2 lần là HOÀN THÀNH! Chưa có mặt nào xong thì làm trước 1 lần để tạo ra 1 mặt nhé.',
-    ],
-    Y: '',
-    mask: 0,
-    cases: [
-      {
-        name: 'Xong ngay sau 1 lần',
-        segs: [
-          [E7, "Mặt sau xong sẵn rồi. Bé đếm: Phải-Phải · U · Phải-Phải · U · Trái-Trái · U' · Trái-Trái · U'!"],
-        ],
-      },
-      {
-        name: 'Cần làm 2 lần',
-        segs: [
-          [E7, 'Lần 1: 3 bạn cạnh chạy vòng nhưng chưa khớp hết.'],
-          [E7, 'Lần 2: BÙM! Giải xong cả khối Rubik rồi, bé quá siêu!'],
-        ],
-      },
-      {
-        name: 'Chưa có mặt nào xong',
-        segs: [
-          [E7, 'Chưa mặt nào hoàn chỉnh → bé làm công thức 1 lần trước nha.'],
-          ['U', 'Xuất hiện 1 mặt hoàn chỉnh rồi! Gạt U đưa mặt đó ra phía sau.'],
-          [E7, 'Làm thêm 1 lần nữa — CHIẾN THẮNG HOÀN TOÀN!'],
-        ],
-      },
-    ],
-    tip: 'Chúc mừng siêu sao Rubik! Xong bước này bé nhớ ghé mục “Khối của bé” để tô màu khối thật và tự xoay khoe ba mẹ nhé!',
+    tip: 'Đừng dừng giữa chừng khi thấy khối hơi rối — làm đủ 4 góc là tự khớp đẹp ngay! Chúc mừng siêu sao Rubik đã chiến thắng!',
   },
   {
     id: 'game',
@@ -460,6 +465,46 @@ export const STEPS = [
 
 export const STAR_IDS = ['n', '1', '2', '3', '4', '5', '6', '7', 'game'];
 
+export const METHOD_COMPARISON = [
+  {
+    id: '7step',
+    badge: 'Dễ nhất',
+    name: '7 Bước Từng Tầng',
+    formulas: 'Ít công thức (chủ yếu P, T, Sune và đổi góc)',
+    strength: 'Rất trực quan, xong từng tầng rõ ràng, ít phải xoay cả khối.',
+    bestFor: 'Bé mới bắt đầu và ba mẹ học cùng con lần đầu.',
+  },
+  {
+    id: '8355',
+    badge: 'Thông minh',
+    name: 'Mẹo Cổng 8-3-5-5',
+    formulas: 'Cực ít công thức, tận dụng góc trống làm thang máy',
+    strength: 'Giải tầng giữa siêu ngắn chỉ 3 nước, hiểu bản chất khối sâu hơn.',
+    bestFor: 'Bé đã quen 7 bước và thích chơi trò suy luận nhanh.',
+  },
+  {
+    id: 'roux',
+    badge: 'Nhanh & Gọn',
+    name: 'Roux Hai Bức Tường',
+    formulas: 'Xoay lát giữa M và tầng trên U cực mượt, không cần xây dấu cộng',
+    strength: 'Tiết kiệm nước đi, giúp tay kéo lát giữa siêu linh hoạt.',
+    bestFor: 'Bé đã tự giải được khối và muốn thử phong cách siêu tốc!',
+  },
+];
+
+export const PRACTICE_TIPS = [
+  {
+    emoji: '🧱',
+    title: 'Học cuốn chiếu từng tầng',
+    desc: 'Ba mẹ giúp con tập chắc từng tầng (Hoa Cúc → Tầng 1 → Tầng 2 → Dấu cộng vàng → Đích) cho quen tay rồi mới qua bước mới nha.',
+  },
+  {
+    emoji: '🎯',
+    title: 'Không dừng giữa chừng ở bước 7',
+    desc: 'Lúc xoay các góc vàng bằng nhịp P và gạt đáy D, khối sẽ tạm rối vài giây — nhắc bé cứ bình tĩnh làm đủ 4 góc là tự khớp đẹp ngay!',
+  },
+];
+
 export const PARENT_GUIDE = [
   {
     day: 'Ngày 1',
@@ -483,17 +528,17 @@ export const PARENT_GUIDE = [
   },
   {
     day: 'Ngày 5',
-    title: 'Dấu cộng vàng & xếp góc đúng phòng (15 phút)',
-    desc: 'Dùng câu chuyện Chấm → Chữ L → Đường ngang → Dấu cộng. Bước 5 ba mẹ đọc chậm từng nhịp cùng con cho vui.',
+    title: 'Dấu cộng vàng & khớp màu 4 cạnh (15 phút)',
+    desc: 'Dùng câu chuyện Chấm → Chữ L → Đường ngang → Dấu cộng. Sau đó đặt 2 cạnh trùng màu ở Sau–Phải rồi làm Sune + U.',
   },
   {
     day: 'Ngày 6',
-    title: 'Mặt trời vàng bằng mỗi nhịp P (10 phút)',
-    desc: 'Nhắc con giữ bình tĩnh khi 2 tầng trên hơi rối. Hết góc thứ 4 khối tự thẳng hàng — khoảnh khắc bé thích nhất!',
+    title: 'Đưa 4 góc vàng về đúng phòng (10 phút)',
+    desc: 'Nhắc con đừng xoay tầng trên nữa vì 4 cạnh đã khớp rồi. Chỉ xoay cả khối tìm 1 góc đúng phòng rồi đổi vòng 3 góc còn lại.',
   },
   {
     day: 'Ngày 7',
-    title: 'Bước 7 chiến thắng & trao huy chương! (10 phút)',
-    desc: 'Đếm nhịp vui: “Phải-Phải U, Phải-Phải U, Trái-Trái U ngược, Trái-Trái U ngược”. Xong cả khối nhớ chụp hình khen thưởng bé nhé!',
+    title: 'Xoay góc vàng về đích & trao huy chương! (10 phút)',
+    desc: 'Lật úp khối, nhắc con giữ bình tĩnh khi khối hơi rối và làm đều P + D đủ 4 góc. Hoàn thành cả khối nhớ chụp hình khen thưởng bé nhé!',
   },
 ];

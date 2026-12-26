@@ -1,6 +1,6 @@
 /**
  * Ứng dụng chính: kết nối giao diện bé 7 tuổi, khối Rubik 3D,
- * 2 phương pháp học (8-3-5-5 "Cổng Thang Máy" & 7 Bước chuẩn),
+ * 3 phương pháp học (7 Bước chuẩn, Siêu dễ 8-3-5-5 & Roux cơ bản),
  * trình tìm bước bằng hình, 3 kiểu ký hiệu, bộ tự giải từng bước cho Khối của bé,
  * mini-game luyện nhịp, bảng sao thưởng và 8 nâng cấp tương tác thân thiện cho bé.
  */
@@ -25,8 +25,9 @@ import {
   toks,
   validate,
 } from './cube-engine.js';
-import { PARENT_GUIDE, STAR_IDS, STEPS } from './lessons.js';
+import { METHOD_COMPARISON, PARENT_GUIDE, PRACTICE_TIPS, STAR_IDS, STEPS } from './lessons.js';
 import { STAR_IDS_8355, STEPS_8355 } from './lessons-8355.js';
+import { STAR_IDS_ROUX, STEPS_ROUX } from './lessons-roux.js';
 import { solveForKid } from './beginner-solver.js';
 import { WIZARD_NODES } from './wizard-data.js';
 import {
@@ -85,33 +86,50 @@ const STORAGE_COLORS = 'rubik-kids-colors';
 const STORAGE_MINE = 'rubik-kids-mine';
 const STORAGE_SOUND = 'rubik-kids-sound';
 const STORAGE_SPEECH = 'rubik-kids-speech';
-const STORAGE_METHOD = 'rubik-kids-method';
+const STORAGE_METHOD = 'rubik-kids-method-v2';
 const STORAGE_STYLE = 'rubik-kids-style';
 const STORAGE_PLAYMODE = 'rubik-kids-playmode';
 const STORAGE_FOCUS = 'rubik-kids-focus';
 const STORAGE_WELCOMED = 'rubik-kids-welcomed';
 
-const ALLOWED_METHODS = ['8355', '7step', 'wizard', 'conventions'];
-const LEARN_METHODS = ['8355', '7step'];
+const ALLOWED_METHODS = ['7step', '8355', 'roux', 'wizard', 'conventions'];
+const LEARN_METHODS = ['7step', '8355', 'roux'];
 const PLAY_MODES = ['step', 'auto'];
-const PRACTICE_STEP_IDS = new Set(['1', '2', '3', '4', '5', '6', '7', 'e1', 'e2', 'e3', 'e4']);
-const ALL_STAR_IDS = [...new Set([...STAR_IDS_8355, ...STAR_IDS])];
+const PRACTICE_STEP_IDS = new Set([
+  '1', '2', '3', '4', '5', '6', '7',
+  'e1', 'e2', 'e3', 'e4',
+  'r1', 'r2', 'r3', 'r4',
+]);
+const ALL_STAR_IDS = [...new Set([...STAR_IDS, ...STAR_IDS_8355, ...STAR_IDS_ROUX])];
 
 const gameStep = STEPS.find((s) => s.id === 'game' || s.mode === 'game');
 const mineStep = STEPS.find((s) => s.id === 'm' || s.free);
 
-const isFinishStep = (s) => !!s && (s.id === '7' || s.id === 'e4');
+const isFinishStep = (s) => !!s && (s.id === '7' || s.id === 'e4' || s.id === 'r4');
 
 const PARENT_8355_NOTES = [
   {
     day: '8-3-5-5',
-    title: 'Chặng 8 · Cổng Thang Máy (DFR)',
+    title: 'Chặng 8 · Cổng Thang Máy (Trống 1 Góc)',
     desc: 'Con xếp Dấu Cộng Trắng và 3 góc trắng, cố ý chừa trống 1 góc trước–phải làm ô cửa thần kỳ.',
   },
   {
     day: '8-3-5-5',
     title: 'Chặng 3 & 5 · Lắp siêu nhanh chỉ 3 nước',
     desc: "Dùng cửa R · U' · R' hoặc F' · U · F đưa cạnh tầng giữa vào gọn, rồi dùng thang máy 3 góc để về đích!",
+  },
+];
+
+const PARENT_ROUX_NOTES = [
+  {
+    day: 'Roux',
+    title: 'Bước 1–2 · Hai Bức Tường Trái – Phải',
+    desc: 'Con xây bức tường trái rồi xây bức tường phải bằng mặt phải, tầng trên và lát giữa mà không làm hỏng tường trái.',
+  },
+  {
+    day: 'Roux',
+    title: 'Bước 3–4 · 4 Góc Trên & 6 Cạnh Cuối',
+    desc: 'Xếp xong 4 góc tầng trên bằng công thức quen thuộc, rồi về đích cực mượt chỉ bằng lát giữa và tầng trên!',
   },
 ];
 
@@ -131,12 +149,12 @@ try {
   if (Array.isArray(saved)) saved.forEach((id) => stars.add(id));
 } catch {}
 
-let currentMethod = '8355';
+let currentMethod = '7step';
 try {
   const m = localStorage.getItem(STORAGE_METHOD);
   if (ALLOWED_METHODS.includes(m)) currentMethod = m;
 } catch {}
-let lastLearnMethod = LEARN_METHODS.includes(currentMethod) ? currentMethod : '8355';
+let lastLearnMethod = LEARN_METHODS.includes(currentMethod) ? currentMethod : '7step';
 
 let displayMode = 'kids';
 try {
@@ -156,7 +174,7 @@ try {
 } catch {}
 
 let state = solved();
-let step = STEPS_8355[0];
+let step = STEPS[0];
 let cas = null;
 let caseIdx = 0;
 let flat = [];
@@ -429,7 +447,9 @@ function orientMovesToStandard(st) {
 
 function activeSteps(method = currentMethod) {
   const target = LEARN_METHODS.includes(method) ? method : lastLearnMethod;
-  return target === '8355' ? [...STEPS_8355, gameStep, mineStep] : STEPS;
+  if (target === '8355') return [...STEPS_8355, gameStep, mineStep];
+  if (target === 'roux') return [...STEPS_ROUX, gameStep, mineStep];
+  return STEPS;
 }
 
 function saveStars() {
@@ -450,7 +470,7 @@ function awardStar(id, showVictory = false, fromUserClick = false) {
   updateStarCounter();
   renderTabs();
   renderStarBtn();
-  const isWin = showVictory && (id === '7' || id === 'e4');
+  const isWin = showVictory && (id === '7' || id === 'e4' || id === 'r4');
   if (isNew) {
     playFanfare();
     launchConfetti(confettiCanvas);
@@ -698,9 +718,14 @@ function describeMoveCheck(move, tok, flatList, doneIdx) {
     return 'Xoay CẢ khối trên tay (không xoay riêng 1 tầng đâu nha!), sao cho mặt mới quay thẳng về phía bé.';
   }
   const face = move[0];
+  const isHalf = move.endsWith('2');
+  if (face === 'M') {
+    return isHalf
+      ? 'Nhớ xoay lát ở chính giữa đủ NỬA vòng (2 lần ¼ vòng) nhé!'
+      : 'Kiểm tra lát ở chính giữa đã xoay đúng chiều giống hình 3D trên màn hình chưa! (Hai bức tường trái–phải đứng yên nha!)';
+  }
   const colorCode = centerColorCodeAtFace(face);
   const colorName = NAME[colorCode] || '';
-  const isHalf = move.endsWith('2');
   const faceLabelMap = {
     R: 'bên phải',
     L: 'bên trái',
@@ -842,14 +867,16 @@ function renderTabs() {
     'aria-label',
     lastLearnMethod === '8355'
       ? 'Bản đồ phương pháp Siêu dễ 8-3-5-5'
-      : 'Bản đồ 7 bước học Rubik'
+      : lastLearnMethod === 'roux'
+        ? 'Bản đồ phương pháp Roux Hai Bức Tường'
+        : 'Bản đồ 7 bước học Rubik'
   );
   $('tabs').innerHTML = list
     .map((s) => {
       const hasStar = stars.has(s.id);
       const badge = /^\d$/.test(s.id)
         ? `<b class="num">${s.id}</b>`
-        : /^e\d$/.test(s.id)
+        : /^[er]\d$/.test(s.id)
           ? `<b class="num">${s.id.slice(1)}</b>`
           : '';
       const starBadge = hasStar ? '<span class="st" aria-label="Đã đạt sao">⭐</span>' : '';
@@ -1288,7 +1315,9 @@ function update(opts = {}) {
         setSwipeStatus(
           isWholeMove(activeM)
             ? `Nước này xoay CẢ khối (${formatMoveShort(activeM)}) — bé bấm “Tới ›” nhé!`
-            : `✋ Bé vuốt theo mũi tên vàng: ${formatMoveShort(activeM, cur.tok)}`
+            : isMiddleMove(activeM)
+              ? 'Lát ở giữa xoay bằng nút nhé bé! Con bấm ▶ Bước tiếp hoặc Tới › nha!'
+              : `✋ Bé vuốt theo mũi tên vàng: ${formatMoveShort(activeM, cur.tok)}`
         );
       } else if (stepPaused && !playing && moving < 0) {
         setMascot('🐣', `Làm xong nước vừa rồi trên khối thật chưa bé? Tiếp theo: ${formatMoveShort(activeM, cur.tok)}!`);
@@ -1316,6 +1345,10 @@ function update(opts = {}) {
 
 function isWholeMove(m) {
   return m === 'y' || m === "y'" || m === 'y2' || m === 'x' || m === "x'" || m === 'x2' || m === 'z' || m === "z'" || m === 'z2';
+}
+
+function isMiddleMove(m) {
+  return m === 'M' || m === "M'" || m === 'M2';
 }
 
 function rollbackSwipeHalf() {
@@ -1532,7 +1565,7 @@ function renderNet() {
 
 const PAD = [
   ['U', "U'", 'D', "D'", 'R', "R'", 'L', "L'", 'F', "F'", 'B', "B'"],
-  ['P', 'T', 'y', "y'", 'z2'],
+  ['P', 'T', 'M', "M'", 'M2', 'y', "y'", 'z2'],
 ];
 
 function renderPad() {
@@ -2196,7 +2229,9 @@ function toggleSwipePractice(forceVal) {
       setSwipeStatus(
         isWholeMove(f.m)
           ? `Nước này xoay CẢ khối (${formatMoveShort(f.m)}) — bé bấm “Tới ›” nhé!`
-          : `✋ Bé vuốt theo mũi tên vàng: ${formatMoveShort(f.m, f.tok)}`
+          : isMiddleMove(f.m)
+            ? 'Lát ở giữa xoay bằng nút nhé bé! Con bấm ▶ Bước tiếp hoặc Tới › nha!'
+            : `✋ Bé vuốt theo mũi tên vàng: ${formatMoveShort(f.m, f.tok)}`
       );
       setMascot('🖐️', `Đặt tay lên mặt có mũi tên vàng rồi vuốt nhẹ nhé bé!`);
     } else if (cas && idx >= flat.length) {
@@ -2270,6 +2305,12 @@ function handleSwipeMove(move) {
     playOops();
     setSwipeStatus(`Nước này xoay CẢ khối (${formatMoveShort(expected)}) — bé bấm “Tới ›” nhé!`, 'bad');
     setMascot('🙃', 'Nước này xoay cả khối, bé bấm nút “Tới ›” để máy lật giúp nha!');
+    return;
+  }
+  if (isMiddleMove(expected)) {
+    playOops();
+    setSwipeStatus('Lát ở giữa xoay bằng nút nhé bé! Con bấm ▶ Bước tiếp hoặc Tới › nha!', 'bad');
+    setMascot('🙃', 'Lát ở giữa xoay bằng nút nhé bé! Con bấm ▶ Bước tiếp hoặc Tới › nha!');
     return;
   }
 
@@ -2358,6 +2399,9 @@ function finishLessonSwipeStep() {
   if (isWholeMove(nxt.m)) {
     setSwipeStatus(`✅ Giỏi quá bé ơi! Nước tiếp theo xoay CẢ khối (${formatMoveShort(nxt.m)}) — bấm “Tới ›” nhé!`, 'ok');
     setMascot('🤩', 'Giỏi quá bé ơi! Nước tiếp theo bé bấm nút “Tới ›” nhé!');
+  } else if (isMiddleMove(nxt.m)) {
+    setSwipeStatus('✅ Giỏi quá bé ơi! Lát ở giữa xoay bằng nút nhé bé! Con bấm ▶ Bước tiếp hoặc Tới › nha!', 'ok');
+    setMascot('🤩', 'Giỏi quá bé ơi! Tiếp theo bé bấm ▶ Bước tiếp hoặc Tới › cho lát giữa nha!');
   } else {
     setSwipeStatus(`✅ Giỏi quá bé ơi! Tiếp theo: ${formatMoveShort(nxt.m, nxt.tok)}`, 'ok');
     setMascot('🤩', `Giỏi quá bé ơi! Tiếp theo bé vuốt ${formatMoveShort(nxt.m, nxt.tok)} nha!`);
@@ -2953,9 +2997,59 @@ $('wizardView').addEventListener('click', (e) => {
 });
 
 /* ---------- Modals (không dùng alert/confirm/prompt) ---------- */
+function renderMethodCompare() {
+  const box = $('methodCompareBox');
+  if (!box) return;
+  const activeId = LEARN_METHODS.includes(currentMethod) ? currentMethod : lastLearnMethod;
+  const rowsHtml = METHOD_COMPARISON.map((m) => {
+    const isActive = m.id === activeId;
+    return `<tr class="${isActive ? 'is-active' : ''}" data-active="${isActive}">
+      <th scope="row"><strong>${esc(m.name)}</strong><br><small style="color:var(--mute);font-weight:700">${esc(m.badge)}</small></th>
+      <td>${esc(m.formulas)}</td>
+      <td>${esc(m.strength)}</td>
+      <td>${esc(m.bestFor)}</td>
+      <td>
+        <button type="button" class="cmp-pick-btn${isActive ? ' is-active' : ''}" data-cmp-pick="${esc(m.id)}" aria-pressed="${isActive}">
+          ${isActive ? '✅ Đang học' : 'Chọn cách này'}
+        </button>
+      </td>
+    </tr>`;
+  }).join('');
+
+  box.innerHTML = `<div class="cmp-wrap">
+    <table class="cmp-table" aria-label="Bảng so sánh 3 cách học Rubik">
+      <thead>
+        <tr>
+          <th scope="col">Cách học</th>
+          <th scope="col">Công thức</th>
+          <th scope="col">Điểm mạnh</th>
+          <th scope="col">Phù hợp với bé</th>
+          <th scope="col">Chọn nhanh</th>
+        </tr>
+      </thead>
+      <tbody>${rowsHtml}</tbody>
+    </table>
+  </div>`;
+}
+
+function renderCommunityTips() {
+  const box = $('communityTipsBox');
+  if (!box) return;
+  const itemsHtml = PRACTICE_TIPS.map(
+    (tip) => `<li><strong>${esc(tip.emoji)} ${esc(tip.title)}:</strong> ${esc(tip.desc)}</li>`
+  ).join('');
+  box.innerHTML = `<div class="comm-tips">
+    <h3>💡 Mẹo nhỏ giúp bé học vui &amp; nhớ lâu</h3>
+    <ul>${itemsHtml}</ul>
+  </div>`;
+}
+
 function renderParentGuide() {
-  const count8355 = STAR_IDS_8355.filter((id) => stars.has(id)).length;
+  renderMethodCompare();
+  renderCommunityTips();
   const count7 = STAR_IDS.filter((id) => stars.has(id)).length;
+  const count8355 = STAR_IDS_8355.filter((id) => stars.has(id)).length;
+  const countRoux = STAR_IDS_ROUX.filter((id) => stars.has(id)).length;
   const total = ALL_STAR_IDS.filter((id) => stars.has(id)).length;
 
   const progressHtml = `
@@ -2963,16 +3057,9 @@ function renderParentGuide() {
       <span class="pday">⭐ Tiến độ</span>
       <div>
         <strong>Tổng cộng: ${total}/${ALL_STAR_IDS.length} ngôi sao</strong>
-        <p>Siêu dễ 8-3-5-5: <strong>${count8355}/${STAR_IDS_8355.length}</strong> ⭐ · 7 Bước chuẩn & Trò chơi: <strong>${count7}/${STAR_IDS.length}</strong> ⭐</p>
+        <p>7 Bước chuẩn & Trò chơi: <strong>${count7}/${STAR_IDS.length}</strong> ⭐ · Siêu dễ 8-3-5-5: <strong>${count8355}/${STAR_IDS_8355.length}</strong> ⭐ · Roux cơ bản: <strong>${countRoux}/${STAR_IDS_ROUX.length}</strong> ⭐</p>
       </div>
     </div>`;
-
-  const easyHtml = PARENT_8355_NOTES.map(
-    (item) => `<div class="pguide-item">
-      <span class="pday" style="background:var(--orange-dark)">${esc(item.day)}</span>
-      <div><strong>${esc(item.title)}</strong><p>${esc(item.desc)}</p></div>
-    </div>`
-  ).join('');
 
   const sevenHtml = PARENT_GUIDE.map(
     (item) => `<div class="pguide-item">
@@ -2981,16 +3068,38 @@ function renderParentGuide() {
     </div>`
   ).join('');
 
-  $('parentList').innerHTML = progressHtml + easyHtml + sevenHtml;
+  const easyHtml = PARENT_8355_NOTES.map(
+    (item) => `<div class="pguide-item">
+      <span class="pday" style="background:var(--orange-dark)">${esc(item.day)}</span>
+      <div><strong>${esc(item.title)}</strong><p>${esc(item.desc)}</p></div>
+    </div>`
+  ).join('');
+
+  const rouxHtml = PARENT_ROUX_NOTES.map(
+    (item) => `<div class="pguide-item">
+      <span class="pday" style="background:#6d28d9">${esc(item.day)}</span>
+      <div><strong>${esc(item.title)}</strong><p>${esc(item.desc)}</p></div>
+    </div>`
+  ).join('');
+
+  $('parentList').innerHTML = progressHtml + sevenHtml + easyHtml + rouxHtml;
 }
 
-function openParentModal() {
+function openParentModal(opts = {}) {
   resetArmed = false;
   renderParentGuide();
   $('bResetStars').textContent = '🗑️ Xóa sao để bé chơi lại từ đầu';
   $('bResetStars').classList.remove('danger-armed');
   $('parentModal').hidden = false;
   playClick();
+  if (opts && opts.focusCompare) {
+    const cmpBox = $('methodCompareBox');
+    if (cmpBox) {
+      requestAnimationFrame(() => {
+        cmpBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    }
+  }
 }
 
 function closeParentModal() {
@@ -3009,7 +3118,34 @@ function closeVictoryModal() {
   $('victoryModal').hidden = true;
 }
 
-$('bParent').onclick = openParentModal;
+$('bParent').onclick = () => openParentModal();
+if ($('bCompareMethods')) {
+  $('bCompareMethods').onclick = () => openParentModal({ focusCompare: true });
+}
+if ($('methodCompareBox')) {
+  $('methodCompareBox').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-cmp-pick]');
+    if (!btn) return;
+    const method = btn.dataset.cmpPick;
+    if (!LEARN_METHODS.includes(method)) return;
+    playClick();
+    const alreadyOnMethod = currentMethod === method;
+    lastLearnMethod = method;
+    currentMethod = method;
+    try {
+      localStorage.setItem(STORAGE_METHOD, method);
+    } catch {}
+    if (!alreadyOnMethod) {
+      const list = activeSteps(method);
+      selectStep(list[0], 0);
+    } else {
+      syncModeBars();
+      renderTabs();
+    }
+    renderMethodCompare();
+    closeParentModal();
+  });
+}
 $('closeParent').onclick = closeParentModal;
 $('parentModal').addEventListener('click', (e) => {
   if (e.target === $('parentModal')) closeParentModal();
@@ -3149,14 +3285,23 @@ function closeWelcomeModal(markDone = true) {
 }
 
 function switchLearnMethodToStart(enableSwipe = false) {
-  lastLearnMethod = '8355';
-  currentMethod = '8355';
+  lastLearnMethod = '7step';
+  currentMethod = '7step';
   try {
-    localStorage.setItem(STORAGE_METHOD, '8355');
+    localStorage.setItem(STORAGE_METHOD, '7step');
   } catch {}
-  const list = activeSteps('8355');
-  selectStep(list[0], 0);
-  if (enableSwipe) toggleSwipePractice(true);
+  const list = activeSteps('7step');
+  if (enableSwipe) {
+    const nStep = list.find((s) => s.id === 'n') || list[0];
+    const pIdx = Array.isArray(nStep.cases)
+      ? Math.max(0, nStep.cases.findIndex((c) => c.name === 'P'))
+      : 0;
+    selectStep(nStep, pIdx);
+    toggleSwipePractice(true);
+  } else {
+    const step1 = list.find((s) => s.id === '1') || list[0];
+    selectStep(step1, 0);
+  }
 }
 
 $('bStartHome').onclick = () => {

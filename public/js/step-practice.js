@@ -3,9 +3,9 @@
  * và bộ tính viên gạch nổi bật (spotlight) cho hướng dẫn 3D.
  */
 import { MV, apply, cloneState, isSolved, solved } from './cube-engine.js';
-import { E7, NK, A } from './lessons.js';
+import { SUNE_U, NK, A, S } from './lessons.js';
 
-const ALL_STEP_IDS = ['1', '2', '3', '4', '5', '6', '7', 'e1', 'e2', 'e3', 'e4'];
+const ALL_STEP_IDS = ['1', '2', '3', '4', '5', '6', '7', 'e1', 'e2', 'e3', 'e4', 'r1', 'r2', 'r3', 'r4'];
 const INV_A = 'F U R U\' R\' F\'';
 const TWIST_PATTERNS = [
   [2, 4, 0, 0],
@@ -140,6 +140,40 @@ function checkYellowCross(s) {
   });
 }
 
+function checkYellowCrossMatched(s) {
+  if (!checkYellowCross(s)) return false;
+  return UP_EDGES.every((p) => {
+    const sideN = [p[0], 0, p[2]];
+    const side = stickerAt(s, p, sideN);
+    return side && side.c === centerColor(s, sideN);
+  });
+}
+
+function checkLeftWall(s) {
+  if (!Array.isArray(s) || s.length !== 54) return false;
+  return s
+    .filter((t) => t.h[0] === -1 && t.h[1] <= 0)
+    .every((t) => t.c === centerColor(s, t.n));
+}
+
+function checkRightWall(s) {
+  if (!Array.isArray(s) || s.length !== 54) return false;
+  return s
+    .filter((t) => t.h[0] === 1 && t.h[1] <= 0)
+    .every((t) => t.c === centerColor(s, t.n));
+}
+
+function checkBothWalls(s) {
+  return checkLeftWall(s) && checkRightWall(s);
+}
+
+function checkRouxCorners(s) {
+  if (!checkBothWalls(s)) return false;
+  return s
+    .filter((t) => t.h[1] === 1 && t.h[0] !== 0 && t.h[2] !== 0)
+    .every((t) => t.c === centerColor(s, t.n));
+}
+
 function checkTopCornersPositioned(s) {
   return UP_CORNERS.every((p) => {
     const st = s.filter((t) => t.p[0] === p[0] && t.p[1] === p[1] && t.p[2] === p[2]);
@@ -163,7 +197,10 @@ function checkTopCornersSolved(s) {
 
 function buildStepChecker(stepId) {
   return (state) => {
-    if (stepId === '7') return isSolved(state);
+    if (stepId === '7' || stepId === 'r4') return isSolved(state);
+    if (stepId === 'r1') return checkLeftWall(state);
+    if (stepId === 'r2') return checkBothWalls(state);
+    if (stepId === 'r3') return checkRouxCorners(state);
     const s = orientWhiteDown(state);
     if (!s) return false;
     switch (stepId) {
@@ -191,8 +228,9 @@ function buildStepChecker(stepId) {
           checkYellowCross(s)
         );
       case '5':
-        return checkF2L(s) && checkYellowCross(s) && checkTopCornersPositioned(s);
+        return checkF2L(s) && checkYellowCrossMatched(s);
       case '6':
+        return checkF2L(s) && checkYellowCrossMatched(s) && checkTopCornersPositioned(s);
       case 'e4':
         return checkF2L(s) && checkYellowFace(s) && checkTopCornersSolved(s);
       default:
@@ -219,16 +257,32 @@ const STEP_COPY = {
     goalText: 'Hai tầng dưới xong rồi! Bé đọc thần chú F · P · F\' để vẽ Dấu Cộng Vàng trên trời nha.',
   },
   '5': {
-    title: 'Luyện Bước 5 · Góc Vàng Đúng Phòng',
-    goalText: 'Dấu Cộng Vàng đã sáng! Bé xếp cả 4 bạn góc trên cùng về đúng phòng của mình nhé.',
+    title: 'Luyện Bước 5 · Khớp Màu 4 Cạnh Vàng',
+    goalText: 'Dấu Cộng Vàng đã sáng! Bé dùng Sune + U để cả 4 bạn cạnh dấu cộng trùng màu 4 mặt bên nhé.',
   },
   '6': {
-    title: 'Luyện Bước 6 · Mặt Trời Vàng',
-    goalText: 'Các góc đã đúng phòng rồi! Bé lật úp khối, dùng nhịp P + D thắp sáng cả mặt vàng nha.',
+    title: 'Luyện Bước 6 · Góc Vàng Đúng Phòng',
+    goalText: '4 cạnh dấu cộng đã khớp màu rồi! Bé đưa cả 4 bạn góc về đúng phòng mà không xoay U nha.',
   },
   '7': {
-    title: 'Luyện Bước 7 · Về Đích Chiến Thắng!',
-    goalText: 'Chỉ còn 4 bạn cạnh tầng trên thôi! Bé đưa các bạn về đúng chỗ để hoàn thành cả khối nhé!',
+    title: 'Luyện Bước 7 · Xoay Góc Vàng Về Đích!',
+    goalText: 'Tất cả đã đúng phòng rồi! Bé lật úp khối, làm đều P + D đủ 4 góc để chiến thắng nha!',
+  },
+  r1: {
+    title: 'Luyện Roux 1 · Bức Tường Trái',
+    goalText: 'Bé lắp kín bức tường bên trái (2 tầng dưới mặt màu đỏ) cho khớp đúng màu nhé!',
+  },
+  r2: {
+    title: 'Luyện Roux 2 · Bức Tường Phải',
+    goalText: 'Bức tường trái vững rồi! Bé chỉ xoay R, U, M để xây bức tường phải mà không làm hỏng tường trái nha.',
+  },
+  r3: {
+    title: 'Luyện Roux 3 · 4 Góc Tầng Trên',
+    goalText: 'Hai bức tường đẹp lắm rồi! Bé xếp và xoay cả 4 bạn góc vàng trên cùng về đúng màu nhé.',
+  },
+  r4: {
+    title: 'Luyện Roux 4 · 6 Cạnh Cuối Bằng M & U',
+    goalText: 'Chỉ còn 6 bạn cạnh cuối thôi! Bé dùng lát giữa M và tầng trên U để hoàn thành cả khối nha!',
   },
   e1: {
     title: 'Luyện Chặng 8 · Dấu Cộng & 3 Góc Trắng',
@@ -344,6 +398,17 @@ function buildSetup(stepId, rng, attempt) {
 
     case '5': {
       const y = pick(Y_TURNS, rng);
+      const u = pick(U_TURNS, rng);
+      const opp = attempt % 2 === 1 || rng() < 0.35;
+      const parts = [];
+      if (y) parts.push(y);
+      parts.push(opp ? `${SUNE_U} U' y' ${SUNE_U} y` : SUNE_U);
+      if (u) parts.push(u);
+      return parts.join(' ');
+    }
+
+    case '6': {
+      const y = pick(Y_TURNS, rng);
       const reps = 1 + (attempt % 2);
       const parts = [];
       if (y) parts.push(y);
@@ -353,7 +418,7 @@ function buildSetup(stepId, rng, attempt) {
       return parts.join(' ');
     }
 
-    case '6':
+    case '7':
     case 'e4': {
       const pattern = TWIST_PATTERNS[(Math.floor(rng() * TWIST_PATTERNS.length) + attempt) % TWIST_PATTERNS.length];
       const y = pick(Y_TURNS, rng);
@@ -362,14 +427,58 @@ function buildSetup(stepId, rng, attempt) {
       return parts.join(' ');
     }
 
-    case '7': {
-      const y = pick(Y_TURNS, rng);
-      const reps = attempt > 0 ? 1 : 1 + Math.floor(rng() * 2); // 1 or 2
+    case 'r1':
+      return shortScramble(rng, 6, 8);
+
+    case 'r2': {
+      const pool = ['R', "R'", 'R2', 'U', "U'", 'U2'];
+      const mPairs = ["M' U2 M", "M U2 M'", "U' M' U2 M", 'M2 U2 M2', 'M2 U M2'];
       const parts = [];
-      if (y) parts.push(y);
-      for (let i = 0; i < reps; i++) parts.push(E7);
-      const endY = pick(Y_TURNS, rng);
-      if (endY) parts.push(endY);
+      let lastKey = '';
+      const len = 4 + Math.floor(rng() * 3);
+      for (let i = 0; i < len; i++) {
+        const cands = pool.filter((m) => m[0] !== lastKey);
+        const mv = pick(cands, rng);
+        parts.push(mv);
+        lastKey = mv[0];
+      }
+      if (rng() < 0.7) {
+        parts.push(pick(mPairs, rng));
+      }
+      return parts.join(' ');
+    }
+
+    case 'r3': {
+      const choices = [
+        NK,
+        S,
+        `${NK} ${S}`,
+        invTwistSeq(TWIST_PATTERNS[Math.floor(rng() * TWIST_PATTERNS.length)]),
+      ];
+      const parts = [];
+      const u1 = pick(U_TURNS, rng);
+      if (u1) parts.push(u1);
+      parts.push(pick(choices, rng));
+      if (rng() < 0.5) {
+        const u2 = pick(['U', "U'", 'U2'], rng);
+        parts.push(u2);
+        parts.push(pick([NK, S], rng));
+      }
+      return parts.join(' ');
+    }
+
+    case 'r4': {
+      const lseAlgs = [
+        "U2 M' U2 M",
+        'M2 U2 M2 U2',
+        "M' U M' U M' U2 M U M U M U2",
+        'M2 U M2 U2 M2 U M2',
+        "U' M2 U2 M2 U'",
+      ];
+      const parts = [pick(lseAlgs, rng)];
+      if (attempt === 0 && rng() < 0.45) {
+        parts.push(pick(lseAlgs, rng));
+      }
       return parts.join(' ');
     }
 
@@ -445,14 +554,18 @@ export function generateStepPractice(stepId, seed) {
       '1': "R U F' D' L U2",
       e1: "R U F' D' L U2",
       '2': 'P y P P',
-      '3': "U P T y U' T P",
+      '3': "U R U' R' U' F' U F y U' L' U L U F U' F'",
       e2: "R U' R' U y' D' R U' R' D y",
       '4': INV_A,
       e3: INV_A,
-      '5': NK,
-      '6': invTwistSeq([2, 4, 0, 0]),
+      '5': SUNE_U,
+      '6': NK,
+      '7': invTwistSeq([2, 4, 0, 0]),
       e4: invTwistSeq([2, 4, 0, 0]),
-      '7': E7,
+      r1: "R U F' D' L U2",
+      r2: "R U R' U' M' U2 M",
+      r3: NK,
+      r4: "U2 M' U2 M",
     }[id];
     const finalized = finalizeSetup(fallback);
     setupMoves = finalized.setupMoves;
@@ -552,17 +665,28 @@ export function computeSpotlight(state, step, nextMove) {
       candidates = cubies.filter((c) => c.h[1] === 1 && c.hZeros === 1 && c.unsolved);
     }
   } else if (id === '5') {
+    candidates = cubies.filter((c) => c.h[1] === 1 && c.hZeros === 1 && c.unsolved);
+  } else if (id === '6') {
     candidates = cubies.filter((c) => c.h[1] === 1 && c.hZeros === 0 && c.misplaced);
     if (!candidates.length) {
       candidates = cubies.filter((c) => c.h[1] === 1 && c.hZeros === 0 && c.unsolved);
     }
-  } else if (id === '6' || id === 'e4') {
+  } else if (id === '7' || id === 'e4') {
     candidates = cubies.filter((c) => c.h[1] === 1 && c.hZeros === 0 && c.yellowUnoriented);
     if (!candidates.length) {
       candidates = cubies.filter((c) => c.h[1] === 1 && c.hZeros === 0 && c.unsolved);
     }
-  } else if (id === '7') {
-    candidates = cubies.filter((c) => c.h[1] === 1 && c.hZeros === 1 && c.unsolved);
+  } else if (id === 'r1') {
+    candidates = cubies.filter((c) => c.h[0] === -1 && c.h[1] <= 0 && c.hZeros < 2 && c.unsolved);
+  } else if (id === 'r2') {
+    candidates = cubies.filter((c) => c.h[0] === 1 && c.h[1] <= 0 && c.hZeros < 2 && c.unsolved);
+  } else if (id === 'r3') {
+    candidates = cubies.filter((c) => c.h[1] === 1 && c.hZeros === 0 && c.unsolved);
+  } else if (id === 'r4') {
+    candidates = cubies.filter((c) => c.h[0] === 0 && c.hZeros === 1 && c.unsolved);
+    if (!candidates.length) {
+      candidates = cubies.filter((c) => c.hZeros === 1 && c.unsolved);
+    }
   }
 
   if (!candidates.length) {

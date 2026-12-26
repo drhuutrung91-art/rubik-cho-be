@@ -14,7 +14,7 @@ import {
   turn,
   validate,
 } from './cube-engine.js';
-import { E7, NK } from './lessons.js';
+import { NK, SUNE_U } from './lessons.js';
 
 const FACE_MOVES = [
   'U', "U'", 'U2',
@@ -334,7 +334,7 @@ function solveStage2WhiteCorners(s) {
     let pos = findCornerPos(s, ['W', cF, cR]);
     if (pos[1] === -1) {
       if (!(pos[0] === 1 && pos[2] === 1)) {
-        // Đưa phòng chứa góc đang kẹt ra DFR rồi làm 1 nhịp P mời lên trên
+        // Đưa phòng chứa góc đang kẹt ra góc trước–phải dưới đáy rồi làm 1 nhịp P mời lên trên
         const targetFront =
           pos[0] === 1 && pos[2] === -1 ? centerColor(s, [1, 0, 0])
             : pos[0] === -1 && pos[2] === -1 ? centerColor(s, [0, 0, -1])
@@ -343,7 +343,7 @@ function solveStage2WhiteCorners(s) {
         emit(s, segs, 'P', `Làm 1 nhịp P mời bạn góc Trắng–${COLOR_VI[cF]}–${COLOR_VI[cR]} nhảy lên tầng trên!`);
         rotateFrontTo(s, segs, cF, `Quay lại đúng ngôi nhà mặt ${COLOR_VI[cF]}–${COLOR_VI[cR]} nha bé.`);
       } else {
-        emit(s, segs, 'P', `Bạn góc đang ngồi lệch ở DFR → làm 1 nhịp P đẩy bạn ấy lên tầng trên nhé.`);
+        emit(s, segs, 'P', `Bạn góc đang ngồi lệch ở góc trước–phải dưới đáy → làm 1 nhịp P đẩy bạn ấy lên tầng trên nhé.`);
       }
       pos = findCornerPos(s, ['W', cF, cR]);
     }
@@ -387,14 +387,14 @@ function solveStage3MiddleEdges(s) {
     if (isEdgeSolved(s, pos)) continue;
 
     if (pos[1] === 0) {
-      // Kẹt ở tầng giữa → xoay khối đưa khe đó ra FR rồi đẩy lên bằng U P T
+      // Kẹt ở tầng giữa → xoay khối đưa khe đó ra trước–phải rồi đẩy lên bằng công thức đi phải
       const frontCol =
         pos[0] === 1 && pos[2] === 1 ? centerColor(s, [0, 0, 1])
           : pos[0] === 1 && pos[2] === -1 ? centerColor(s, [1, 0, 0])
             : pos[0] === -1 && pos[2] === -1 ? centerColor(s, [0, 0, -1])
               : centerColor(s, [-1, 0, 0]);
       rotateFrontTo(s, segs, frontCol, `Xoay khối tới bạn cạnh ${COLOR_VI[c1]}–${COLOR_VI[c2]} đang ngồi nhầm ở tầng giữa.`);
-      emit(s, segs, 'U P T', `Làm U · P · T để mời bạn cạnh ${COLOR_VI[c1]}–${COLOR_VI[c2]} nhảy lên tầng trên!`);
+      emit(s, segs, "U R U' R' U' F' U F", `Làm nhịp đi phải để mời bạn cạnh ${COLOR_VI[c1]}–${COLOR_VI[c2]} nhảy lên tầng trên!`);
       pos = findEdgePos(s, c1, c2);
     }
 
@@ -412,9 +412,9 @@ function solveStage3MiddleEdges(s) {
     }
 
     if (topColor === centerColor(s, [1, 0, 0])) {
-      emit(s, segs, 'U P T', `Màu ${COLOR_VI[topColor]} ở bên phải → làm U · P · T đưa bạn vào khe bên phải!`);
+      emit(s, segs, "U R U' R' U' F' U F", `Màu ${COLOR_VI[topColor]} ở bên phải → làm U · R · U' · R' · U' · F' · U · F (không cần xoay khối)!`);
     } else {
-      emit(s, segs, "y' U' T P y", `Màu ${COLOR_VI[topColor]} ở bên trái → xoay phải y', làm U' · T · P rồi trả về y!`);
+      emit(s, segs, "U' L' U L U F U' F'", `Màu ${COLOR_VI[topColor]} ở bên trái → làm U' · L' · U · L · U · F · U' · F' (không cần xoay khối)!`);
     }
   }
   rotateFrontTo(s, segs, 'G', 'Xong tầng giữa rồi! Quay mặt Xanh lá về phía trước nè.');
@@ -458,112 +458,130 @@ function solveStage4YellowCross(s) {
   return segs;
 }
 
-function solveStage5YellowCorners(s) {
+function solveStage5YellowCrossEdges(s) {
   const segs = [];
-  const countMatches = (uMv) => {
-    const tmp = cloneState(s);
-    if (uMv) apply(tmp, uMv);
-    return TOP_CORNERS.filter((p) => isCornerInRoom(tmp, p));
-  };
+  const edgeOrder = [
+    { name: 'F', p: [0, 1, 1], n: [0, 0, 1] },
+    { name: 'R', p: [1, 1, 0], n: [1, 0, 0] },
+    { name: 'B', p: [0, 1, -1], n: [0, 0, -1] },
+    { name: 'L', p: [-1, 1, 0], n: [-1, 0, 0] },
+  ];
+  const matchedAt = (st) =>
+    edgeOrder.filter((e) => stickerAt(st, e.p, e.n).c === centerColor(st, e.n)).map((e) => e.name);
 
   for (let guard = 0; guard < 6; guard++) {
-    const trials = ['', 'U', "U'", 'U2'].map((u) => ({ u, matched: countMatches(u) }));
-    const solvedU = trials.find((t) => t.matched.length === 4);
-    if (solvedU) {
-      if (solvedU.u) emit(s, segs, solvedU.u, 'Gạt tầng trên cho cả 4 bạn góc vàng về đúng phòng nè!');
+    const trials = ['', 'U', "U'", 'U2'].map((u) => {
+      const tmp = cloneState(s);
+      if (u) apply(tmp, u);
+      return { u, m: matchedAt(tmp) };
+    });
+
+    const all4 = trials.find((t) => t.m.length === 4);
+    if (all4) {
+      if (all4.u) emit(s, segs, all4.u, 'Gạt tầng trên là cả 4 bạn cạnh dấu cộng vàng trùng màu ngay!');
       break;
     }
-    const oneMatch = trials.find((t) => t.matched.length === 1);
-    if (oneMatch) {
-      if (oneMatch.u) emit(s, segs, oneMatch.u, 'Gạt tầng trên để tìm đúng 1 bạn góc đang ở đúng phòng.');
-      const mp = oneMatch.matched[0];
-      // Xoay cả khối đưa bạn góc đúng phòng về UFR (1,1,1)
-      let yMv = '';
-      const mk = mp.join();
-      if (mk === '1,1,-1') yMv = 'y';
-      else if (mk === '-1,1,1') yMv = "y'";
-      else if (mk === '-1,1,-1') yMv = 'y2';
-      if (yMv) emit(s, segs, yMv, 'Xoay cả khối đưa bạn góc đúng phòng về góc trên–trước–phải.');
-      emit(s, segs, NK, "Giữ bạn đúng phòng đứng yên, làm công thức đổi vòng: U · R · U' · L' · U · R' · U' · L!");
-    } else {
-      emit(s, segs, NK, 'Chưa tìm được đúng 1 góc → bé làm 1 lần công thức đổi vòng rồi tìm lại nhé!');
+
+    // Ưu tiên 2 cạnh kề nhau → xoay khối đưa về Sau (B) & Phải (R) rồi làm Sune + U
+    const adjPairs = [
+      { pair: ['R', 'B'], y: '' },
+      { pair: ['F', 'R'], y: "y'" },
+      { pair: ['B', 'L'], y: 'y' },
+      { pair: ['L', 'F'], y: 'y2' },
+    ];
+    let didAdj = false;
+    for (const t of trials) {
+      if (t.m.length === 2) {
+        const hit = adjPairs.find(({ pair }) => t.m.includes(pair[0]) && t.m.includes(pair[1]));
+        if (hit) {
+          if (t.u) emit(s, segs, t.u, 'Gạt tầng trên để tìm 2 bạn cạnh kề nhau trùng màu nhé!');
+          if (hit.y) emit(s, segs, hit.y, 'Xoay cả khối đặt 2 bạn cạnh trùng màu ở Sau và Phải nha.');
+          emit(s, segs, SUNE_U, "Đọc thần chú Sune + U: R · U · R' · U · R · U2 · R' · U — cả 4 cạnh khớp màu rồi!");
+          didAdj = true;
+          break;
+        }
+      }
     }
+    if (didAdj) continue;
+
+    // 2 cạnh đối diện → làm Sune + U 1 lần để biến thành 2 cạnh kề nhau
+    const opp = trials.find((t) => t.m.length === 2);
+    if (opp && opp.u) emit(s, segs, opp.u, 'Gạt tầng trên cho 2 bạn cạnh đối diện trùng màu.');
+    emit(s, segs, SUNE_U, 'Hai cạnh đối diện trùng màu → làm thần chú Sune + U 1 lần để chuyển sang 2 cạnh kề nhau nhé!');
   }
+
   if (segs.length) {
-    rotateFrontTo(s, segs, 'G', 'Đủ 4 bạn góc vàng đúng phòng rồi! Quay mặt Xanh lá về trước nha.');
+    rotateFrontTo(s, segs, 'G', 'Đủ 4 cạnh dấu cộng vàng trùng màu rồi! Quay mặt Xanh lá về phía bé nha.');
   }
   return segs;
 }
 
-function solveStage6YellowFace(s) {
+function solveStage6YellowCorners(s) {
   const segs = [];
-  const allYellowUp = () => TOP_CORNERS.every((p) => stickerAt(s, p, [0, 1, 0]).c === 'Y');
-  if (allYellowUp()) return segs;
+  for (let guard = 0; guard < 6; guard++) {
+    const matched = TOP_CORNERS.filter((p) => isCornerInRoom(s, p));
+    if (matched.length === 4) break;
 
-  emit(s, segs, 'z2', 'Lật úp cả khối lại nè! Vàng xuống đất, Trắng lên trời. Bé chỉ nhìn góc Dưới–Trước–Phải nhé.');
-  for (let i = 0; i < 4; i++) {
-    let n = 0;
-    while (stickerAt(s, [1, -1, 1], [0, -1, 0]).c !== 'Y' && n < 5) {
-      apply(s, 'P');
-      n++;
+    if (matched.length === 1) {
+      const mk = matched[0].join();
+      let yMv = '';
+      if (mk === '1,1,-1') yMv = 'y';
+      else if (mk === '-1,1,1') yMv = "y'";
+      else if (mk === '-1,1,-1') yMv = 'y2';
+      if (yMv) emit(s, segs, yMv, 'Xoay cả khối đưa bạn góc đúng phòng về góc trên–trước–phải (đừng xoay U nha!).');
+      emit(s, segs, NK, "Giữ bạn đúng phòng đứng yên, làm: U · R · U' · L' · U · R' · U' · L!");
+    } else {
+      emit(s, segs, NK, 'Chưa thấy bạn góc nào đúng phòng → bé làm 1 lần công thức đổi vòng rồi tìm lại nhé!');
     }
-    if (n > 0) {
-      segs.push([
-        Array(n).fill('P').join(' '),
-        `Góc này chưa thấy màu vàng úp xuống đất → làm nhịp Tay Phải P ${n} lần!${
-          i === 0 ? ' Cứ yên tâm nếu phía trên hơi rối nhé, xong góc cuối phép màu sẽ tự xếp lại!' : ''
-        }`,
-      ]);
-    }
-    emit(
-      s,
-      segs,
-      'D',
-      (n ? '' : 'Góc này vàng úp sẵn rồi, thích quá! ') +
-        (i < 3
-          ? 'Chỉ gạt mặt đáy D để đón bạn góc tiếp theo vào chỗ nhé.'
-          : 'Gạt D lần cuối — 2 tầng trên tự thẳng đẹp như mới rồi!')
-    );
   }
-  emit(s, segs, 'z2', 'Lật khối lại nào: Ông Mặt Trời Vàng đã sáng rực cả mặt trên!');
+  if (segs.length) {
+    rotateFrontTo(s, segs, 'G', 'Cả 4 bạn góc vàng về đúng phòng rồi! Quay mặt Xanh lá về trước nha.');
+  }
   return segs;
 }
 
 function solveStage7Finish(s) {
   const segs = [];
+  const allYellowUp = () => TOP_CORNERS.every((p) => stickerAt(s, p, [0, 1, 0]).c === 'Y');
 
-  const alignCornersU = () => {
-    for (const u of ['', 'U', "U'", 'U2']) {
-      const tmp = cloneState(s);
-      if (u) apply(tmp, u);
-      if (isCornerSolved(tmp, [1, 1, 1])) {
-        if (u) emit(s, segs, u, 'Gạt tầng trên cho 4 góc khớp màu với 4 mặt bên nhé.');
-        return;
+  if (!allYellowUp()) {
+    emit(s, segs, 'z2', 'Lật úp cả khối lại nè! Vàng xuống đất, Trắng lên trời. Bé chỉ nhìn góc dưới–trước–phải nhé.');
+    for (let i = 0; i < 4; i++) {
+      let n = 0;
+      while (stickerAt(s, [1, -1, 1], [0, -1, 0]).c !== 'Y' && n < 5) {
+        apply(s, 'P');
+        n++;
       }
+      if (n > 0) {
+        segs.push([
+          Array(n).fill('P').join(' '),
+          `Góc này chưa thấy vàng úp xuống đất → lặp nhịp Tay Phải P ${n} lần!${
+            i === 0 ? ' Đừng dừng giữa chừng khi thấy khối hơi rối nhé — làm đủ 4 góc là tự khớp đẹp ngay!' : ''
+          }`,
+        ]);
+      }
+      emit(
+        s,
+        segs,
+        'D',
+        (n ? '' : 'Góc này vàng úp sẵn rồi, thích quá! ') +
+          (i < 3
+            ? 'Chỉ gạt mặt đáy D để đón bạn góc tiếp theo vào chỗ nhé.'
+            : 'Gạt D lần cuối — phép màu hoàn thành rồi!')
+      );
     }
-  };
+    emit(s, segs, 'z2', 'Lật khối lại nào — CHIẾN THẮNG! Cả khối Rubik đã hoàn chỉnh!');
+  }
 
-  for (let guard = 0; guard < 6; guard++) {
-    alignCornersU();
-    if (isSolved(s)) break;
-
-    const solvedFaces = [
-      { n: [0, 0, -1], p: [0, 1, -1], y: '' },
-      { n: [1, 0, 0], p: [1, 1, 0], y: "y'" },
-      { n: [-1, 0, 0], p: [-1, 1, 0], y: 'y' },
-      { n: [0, 0, 1], p: [0, 1, 1], y: 'y2' },
-    ].filter((f) => isEdgeSolved(s, f.p));
-
-    if (solvedFaces.length > 0) {
-      const f = solvedFaces[0];
-      if (f.y) emit(s, segs, f.y, 'Xoay cả khối đặt mặt đã hoàn chỉnh ra phía sau nhé!');
-      emit(s, segs, E7, "Đếm nhịp chiến thắng: P P · U · P P · U · T T · U' · T T · U'!");
-    } else {
-      emit(s, segs, E7, "Chưa có mặt nào xong hẳn → bé làm nhịp E7 trước 1 lần để tạo ra 1 mặt nhé!");
+  for (const u of ['', 'U', "U'", 'U2']) {
+    const tmp = cloneState(s);
+    if (u) apply(tmp, u);
+    if (isSolved(tmp)) {
+      if (u) emit(s, segs, u, 'Gạt tầng trên 1 chút là khớp đẹp cả khối!');
+      break;
     }
   }
 
-  alignCornersU();
   if (isSolved(s)) {
     rotateFrontTo(s, segs, 'G', 'Hoàn thành cả khối rồi! Quay mặt Xanh lá về phía bé để ăn mừng nha!');
   }
@@ -573,11 +591,11 @@ function solveStage7Finish(s) {
 const STAGE_META = [
   { id: '1', emoji: '🌼', title: 'Bước 1 · Dấu Cộng Trắng', goal: 'Đưa 4 bạn cạnh trắng về đáy khớp màu 4 tâm xung quanh.' },
   { id: '2', emoji: '🏠', title: 'Bước 2 · Đưa 4 Góc Trắng Về Nhà', goal: 'Dùng nhịp Tay Phải P hoàn thiện cả tầng 1 trắng tinh.' },
-  { id: '3', emoji: '🏢', title: 'Bước 3 · Xây Tầng Giữa', goal: 'Lắp 4 bạn cạnh tầng giữa không có màu vàng bằng P và T.' },
+  { id: '3', emoji: '🏢', title: 'Bước 3 · Xây Tầng Giữa', goal: 'Lắp 4 bạn cạnh tầng giữa không có màu vàng (không cần xoay cả khối).' },
   { id: '4', emoji: '➕', title: 'Bước 4 · Vẽ Dấu Cộng Vàng', goal: "Dùng F · P · F' tạo Dấu Cộng Vàng rực rỡ trên đỉnh." },
-  { id: '5', emoji: '🎯', title: 'Bước 5 · Góc Vàng Đúng Phòng', goal: 'Đưa cả 4 bạn góc tầng trên đứng đúng ngôi nhà của mình.' },
-  { id: '6', emoji: '☀️', title: 'Bước 6 · Thắp Sáng Mặt Vàng', goal: 'Lật úp khối và xoay các góc vàng sáng rực mặt trên bằng nhịp P.' },
-  { id: '7', emoji: '🏆', title: 'Bước 7 · Hoàn Thành Cả Khối!', goal: 'Đưa các cạnh tầng trên cuối cùng về chỗ — CHIẾN THẮNG!' },
+  { id: '5', emoji: '🌈', title: 'Bước 5 · Khớp Màu 4 Cạnh Vàng', goal: 'Khớp màu cả 4 bạn cạnh dấu cộng vàng với 4 mặt bên bằng Sune + U.' },
+  { id: '6', emoji: '🎯', title: 'Bước 6 · Góc Vàng Đúng Phòng', goal: 'Đưa cả 4 bạn góc tầng trên đứng đúng phòng mà vẫn giữ 4 cạnh khớp màu.' },
+  { id: '7', emoji: '🏆', title: 'Bước 7 · Xoay Góc Vàng Về Đích!', goal: 'Lật úp khối và xoay các góc vàng bằng nhịp P + D — CHIẾN THẮNG!' },
 ];
 
 /**
@@ -606,8 +624,8 @@ export function solveForKid(startState) {
     solveStage2WhiteCorners,
     solveStage3MiddleEdges,
     solveStage4YellowCross,
-    solveStage5YellowCorners,
-    solveStage6YellowFace,
+    solveStage5YellowCrossEdges,
+    solveStage6YellowCorners,
     solveStage7Finish,
   ];
 

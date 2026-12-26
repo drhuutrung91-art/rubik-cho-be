@@ -49,6 +49,11 @@ const KID_MOVES = {
   "B'": { icon: '↪️', label: 'Sau PHẢI',    say: 'Xoay mặt sau sao cho cạnh trên chạy sang bên phải' },
   B2:   { icon: '🔄', label: 'Sau ×2',      say: 'Xoay mặt sau nửa vòng tròn' },
 
+  // Lát giữa M đi cùng chiều với mặt Trái (L): mặt trước đi xuống
+  M:    { icon: '⬇️', label: 'Lát giữa XUỐNG', say: 'Kéo lát ở chính giữa xuống dưới như mặt trái' },
+  "M'": { icon: '⬆️', label: 'Lát giữa LÊN',   say: 'Đẩy lát ở chính giữa lên trên' },
+  M2:   { icon: '🔄', label: 'Lát giữa 2 vòng', say: 'Xoay lát ở chính giữa hai lần (nửa vòng tròn)' },
+
   y:    { icon: '🔄', label: 'Xoay bàn',    say: 'Cầm cả khối xoay sang bên trái như xoay bàn tròn' },
   "y'": { icon: '↺',  label: 'Xoay ngược',  say: 'Cầm cả khối xoay sang bên phải ngược lại' },
   y2:   { icon: '🔁', label: 'Xoay nửa',    say: 'Cầm cả khối quay nửa vòng ra phía sau' },

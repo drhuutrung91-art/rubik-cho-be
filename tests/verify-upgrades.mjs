@@ -16,6 +16,7 @@ import {
 import { solveForKid } from '../public/js/beginner-solver.js';
 import { STEPS } from '../public/js/lessons.js';
 import { STEPS_8355 } from '../public/js/lessons-8355.js';
+import { STEPS_ROUX } from '../public/js/lessons-roux.js';
 import { computeArrowTransforms, resolveSwipeMove } from '../public/js/swipe-math.js';
 import { computeSpotlight, generateStepPractice } from '../public/js/step-practice.js';
 import { RESCUE_MOVES, computeRescueUndo } from '../public/js/rescue-helper.js';
@@ -116,6 +117,27 @@ function assertYellowFace(s, ctx) {
   assert.ok(top.every((t) => t.c === 'Y'), `${ctx}: all 9 top stickers must be Y`);
 }
 
+function assertYellowCrossMatched(s, ctx) {
+  assertYellowCross(s, ctx);
+  for (const p of [[0, 1, 1], [0, 1, -1], [1, 1, 0], [-1, 1, 0]]) {
+    const sn = [p[0], 0, p[2]];
+    assert.equal(stickerAt(s, p, sn).c, centerColor(s, sn), `${ctx}: top edge ${p} side color mismatch`);
+  }
+}
+
+function assertLeftWall(s, ctx) {
+  for (const t of s.filter((x) => x.h[0] === -1 && x.h[1] <= 0)) {
+    assert.equal(t.c, centerColor(s, t.n), `${ctx}: left wall sticker ${t.p}/${t.n} mismatch`);
+  }
+}
+
+function assertBothWalls(s, ctx) {
+  assertLeftWall(s, ctx);
+  for (const t of s.filter((x) => x.h[0] === 1 && x.h[1] <= 0)) {
+    assert.equal(t.c, centerColor(s, t.n), `${ctx}: right wall sticker ${t.p}/${t.n} mismatch`);
+  }
+}
+
 function assertTopCornersSolved(s, ctx) {
   for (const p of [[1, 1, 1], [1, 1, -1], [-1, 1, 1], [-1, 1, -1]]) {
     const st = s.filter((t) => t.p[0] === p[0] && t.p[1] === p[1] && t.p[2] === p[2]);
@@ -214,7 +236,7 @@ function assertTopCornersSolved(s, ctx) {
 // 2. step-practice.js: generateStepPractice & computeSpotlight
 // ---------------------------------------------------------------------------
 {
-  const stepIds = ['1', '2', '3', '4', '5', '6', '7', 'e1', 'e2', 'e3', 'e4'];
+  const stepIds = ['1', '2', '3', '4', '5', '6', '7', 'e1', 'e2', 'e3', 'e4', 'r1', 'r2', 'r3', 'r4'];
   const seeds = [1, 2, 7, 13, 21, 34, 42, 55, 77, 88, 99, 123, 256, 333, 512, 777, 1024, 1337, 2026, 9999];
 
   for (const stepId of stepIds) {
@@ -255,13 +277,19 @@ function assertTopCornersSolved(s, ctx) {
       } else if (stepId === '5') {
         assertF2L(s, ctx);
         assertYellowCross(s, ctx);
-      } else if (stepId === '6' || stepId === 'e4') {
+      } else if (stepId === '6') {
         assertF2L(s, ctx);
-        assertYellowCross(s, ctx);
+        assertYellowCrossMatched(s, ctx);
+      } else if (stepId === '7' || stepId === 'e4') {
+        assertF2L(s, ctx);
+        assertYellowCrossMatched(s, ctx);
         assertTopCornersPositioned(s, ctx);
-      } else if (stepId === '7') {
-        assertF2L(s, ctx);
-        assertYellowFace(s, ctx);
+      } else if (stepId === 'r2') {
+        assertLeftWall(s, ctx);
+      } else if (stepId === 'r3') {
+        assertBothWalls(s, ctx);
+      } else if (stepId === 'r4') {
+        assertBothWalls(s, ctx);
         assertTopCornersSolved(s, ctx);
       }
     }
@@ -285,17 +313,17 @@ function assertTopCornersSolved(s, ctx) {
   assert.deepEqual(computeSpotlight(solved(), STEPS.find((st) => st.id === '2'), 'P'), { piecePos: null, homePos: null });
   assert.deepEqual(computeSpotlight(null, STEPS.find((st) => st.id === '2'), 'P'), { piecePos: null, homePos: null });
 
-  const allStepDefs = [...STEPS, ...STEPS_8355];
-  for (const id of ['1', '2', '3', '4', '5', '6', '7', 'e1', 'e2', 'e3', 'e4']) {
+  const allStepDefs = [...STEPS, ...STEPS_8355, ...STEPS_ROUX];
+  for (const id of ['1', '2', '3', '4', '5', '6', '7', 'e1', 'e2', 'e3', 'e4', 'r1', 'r2', 'r3', 'r4']) {
     const stepDef = allStepDefs.find((st) => st.id === id);
     const { startState } = generateStepPractice(id, 42);
-    const spot = computeSpotlight(startState, stepDef, id === '6' ? 'P' : id === '3' ? 'T' : 'y');
+    const spot = computeSpotlight(startState, stepDef, id === '7' ? 'P' : id === '3' ? 'U' : id === 'r4' ? 'M' : 'y');
     assert.ok(Array.isArray(spot.piecePos) && spot.piecePos.length === 3, `spot ${id}: valid piecePos`);
     assert.ok(Array.isArray(spot.homePos) && spot.homePos.length === 3, `spot ${id}: valid homePos`);
     assert.ok(spot.piecePos.every((v) => [-1, 0, 1].includes(v)));
     assert.ok(spot.homePos.every((v) => [-1, 0, 1].includes(v)));
   }
-  pass('computeSpotlight verified valid coords across all 11 active steps + safe nulls');
+  pass('computeSpotlight verified valid coords across all 15 active steps + safe nulls');
 }
 
 // ---------------------------------------------------------------------------

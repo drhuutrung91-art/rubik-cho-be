@@ -20,7 +20,7 @@
       <p class="hold-pill">Cách cầm đúng: <strong>☀️ Vàng trên</strong> · <strong>🌿 Xanh lá trước</strong> · <strong>❄️ Trắng dưới</strong></p>
     </div>
     <div class="top-actions">
-      <div class="star-pill" aria-live="polite" title="Số ngôi sao bé đã sưu tầm">⭐ <span id="starCount">0/14</span></div>
+      <div class="star-pill" aria-live="polite" title="Số ngôi sao bé đã sưu tầm">⭐ <span id="starCount">0/19</span></div>
       <button type="button" class="chip-btn" id="bStartHome">🏠 Bắt đầu</button>
       <button type="button" class="chip-btn" id="bKidsFocus" aria-pressed="true">📋 Hiện đầy đủ</button>
       <button type="button" class="chip-btn" id="bDaily" title="Nhiệm vụ hằng ngày &amp; bộ áo khối Rubik">🔥 <span id="streakCount">0</span></button>
@@ -38,10 +38,12 @@
 
   <div class="mode-toolbar" role="region" aria-label="Chọn cách học và kiểu ký hiệu">
     <div id="methodBar" class="mode-group" role="group" aria-label="Cách học">
-      <button type="button" class="mode-btn" data-method="8355" aria-pressed="true">🎈 Siêu dễ 8-3-5-5</button>
-      <button type="button" class="mode-btn" data-method="7step" aria-pressed="false">🌟 7 Bước chuẩn</button>
+      <button type="button" class="mode-btn" data-method="7step" aria-pressed="true">🌟 7 Bước chuẩn</button>
+      <button type="button" class="mode-btn" data-method="8355" aria-pressed="false">🎈 Siêu dễ 8-3-5-5</button>
+      <button type="button" class="mode-btn" data-method="roux" aria-pressed="false">🧩 Roux cơ bản</button>
       <button type="button" class="mode-btn" data-method="wizard" aria-pressed="false">🧭 Tìm bước bằng hình</button>
       <button type="button" class="mode-btn" data-method="conventions" aria-pressed="false">📐 Quy ước xoay</button>
+      <button type="button" class="mode-btn compare-btn" id="bCompareMethods">📊 So sánh 3 cách</button>
     </div>
     <div id="styleBar" class="mode-group" role="group" aria-label="Kiểu ký hiệu">
       <button type="button" class="mode-btn" data-style="kids" aria-pressed="true">🧒 Không chữ</button>
@@ -171,6 +173,8 @@
         <button type="button" class="modal-close" id="closeParent" aria-label="Đóng">✕</button>
       </div>
       <p style="margin:8px 0 0;color:var(--mute);font-size:15px;">Mỗi ngày chỉ cần 10–15 phút vui vẻ, đừng ép bé nhớ công thức khô khan. Khi bé thấy vui và hào hứng thì bé nhớ cực nhanh!</p>
+      <div id="methodCompareBox"></div>
+      <div id="communityTipsBox"></div>
       <div class="pguide-list" id="parentList"></div>
       <button type="button" class="danger-btn" id="bResetStars">🗑️ Xóa sao để bé chơi lại từ đầu</button>
     </div>

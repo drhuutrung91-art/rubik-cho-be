@@ -3220,3 +3220,217 @@ body.kids-focus #ctl #bPlay {
     flex: 1 1 100%;
   }
 }
+
+/* =====================================================================
+   Phase 1: Roux pill, nút So sánh 3 cách, bảng so sánh & mẹo cộng đồng
+   ===================================================================== */
+#parentModal .modal-card {
+  width: min(760px, 100%);
+}
+
+#methodBar .mode-btn[data-method="roux"]:not([aria-pressed="true"]) {
+  border-color: #d8c8ff;
+  background: #faf7ff;
+  color: #461e99;
+}
+
+#methodBar .mode-btn[data-method="roux"]:hover:not([aria-pressed="true"]) {
+  background: #f1e9ff;
+  border-color: #a78bfa;
+}
+
+#methodBar .mode-btn[data-method="roux"][aria-pressed="true"] {
+  background: #7c3aed;
+  border-color: #5b21b6;
+  color: #fff;
+  box-shadow: 0 3px 0 #5b21b6;
+}
+
+#methodBar .compare-btn {
+  background: #eef6ff;
+  border-color: #8abaff;
+  color: #14469c;
+  box-shadow: 0 2px 0 #b7d2ff;
+}
+
+#methodBar .compare-btn:hover {
+  background: #dbeafe;
+  border-color: var(--blue);
+}
+
+#methodBar .compare-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #b7d2ff;
+}
+
+#methodCompareBox {
+  margin-top: 14px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+#methodCompareBox:empty,
+#communityTipsBox:empty {
+  display: none;
+}
+
+.cmp-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border-radius: 16px;
+}
+
+.cmp-table {
+  width: 100%;
+  min-width: 480px;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 2px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+  background: #fff;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.cmp-table thead th {
+  background: #fff3c9;
+  color: #523b00;
+  font-weight: 900;
+  text-align: left;
+  padding: 10px 11px;
+  border-bottom: 2px solid #f2d574;
+  white-space: nowrap;
+}
+
+.cmp-table tbody td,
+.cmp-table tbody th {
+  padding: 10px 11px;
+  border-bottom: 1.5px solid var(--line);
+  vertical-align: middle;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.cmp-table tbody tr:last-child td,
+.cmp-table tbody tr:last-child th {
+  border-bottom: 0;
+}
+
+.cmp-table tbody tr:nth-child(even) {
+  background: #fffbf2;
+}
+
+.cmp-table tbody tr.is-active,
+.cmp-table tbody tr[data-active="true"] {
+  background: #eef6ff;
+}
+
+.cmp-table tbody td strong,
+.cmp-table tbody th {
+  font-weight: 900;
+}
+
+.cmp-pick-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 42px;
+  padding: 6px 13px;
+  border-radius: 12px;
+  border: 2px solid var(--blue-dark);
+  background: var(--blue);
+  color: #fff;
+  font-size: 13.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: 0 3px 0 var(--blue-dark);
+  transition: transform 0.08s ease, background 0.15s ease;
+}
+
+.cmp-pick-btn:hover:not(:disabled):not([aria-pressed="true"]):not(.is-active):not(.active) {
+  filter: brightness(1.06);
+}
+
+.cmp-pick-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--blue-dark);
+}
+
+.cmp-pick-btn[aria-pressed="true"],
+.cmp-pick-btn.is-active,
+.cmp-pick-btn.active,
+.cmp-pick-btn:disabled {
+  background: #e1f8eb;
+  border-color: var(--green);
+  color: #0b6432;
+  box-shadow: 0 2px 0 #70d19a;
+  cursor: default;
+}
+
+#communityTipsBox {
+  margin-top: 14px;
+}
+
+.comm-tips {
+  padding: 14px 16px;
+  border-radius: 18px;
+  border: 2px solid #9fd4b8;
+  background: linear-gradient(180deg, #f3fcf7 0%, #e8f8ef 100%);
+  color: #16442c;
+}
+
+.comm-tips h3,
+.comm-tips h4 {
+  margin: 0 0 8px;
+  font-size: 15.5px;
+  font-weight: 900;
+  color: #0b5d2f;
+}
+
+.comm-tips ul,
+.comm-tips ol {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.comm-tips li,
+.comm-tips p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.48;
+  font-weight: 600;
+}
+
+.comm-tips p + p {
+  margin-top: 7px;
+}
+
+@media (max-width: 540px) {
+  .cmp-table {
+    min-width: 440px;
+    font-size: 13px;
+  }
+  .cmp-table thead th,
+  .cmp-table tbody td,
+  .cmp-table tbody th {
+    padding: 8px 8px;
+  }
+  .cmp-pick-btn {
+    min-height: 40px;
+    padding: 5px 10px;
+    font-size: 12.5px;
+  }
+  .comm-tips {
+    padding: 12px 13px;
+  }
+  .comm-tips li,
+  .comm-tips p {
+    font-size: 13.5px;
+  }
+}

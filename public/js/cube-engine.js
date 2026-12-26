@@ -25,6 +25,7 @@ export const MV = {
   D: [1, -1, 1],
   R: [0, 1, -1],
   L: [0, -1, 1],
+  M: [0, 0, 1],
   F: [2, 1, -1],
   B: [2, -1, 1],
   y: [1, null, -1],
@@ -77,6 +78,9 @@ export const MOVE_INFO = {
   L:  { icon: '⬇️', short: 'Trái XUỐNG', say: 'Xoay mặt bên trái kéo xuống dưới' },
   "L'": { icon: '⬆️', short: 'Trái LÊN', say: 'Xoay mặt bên trái đẩy lên trên' },
   L2: { icon: '🔄', short: 'Trái 2 lần', say: 'Xoay mặt bên trái nửa vòng tròn' },
+  M:  { icon: '⬇️', short: 'Lát giữa XUỐNG', say: 'Kéo lát ở giữa đi xuống dưới' },
+  "M'": { icon: '⬆️', short: 'Lát giữa LÊN', say: 'Đẩy lát ở giữa đi lên trên' },
+  M2: { icon: '🔄', short: 'Lát giữa 2 lần', say: 'Xoay lát ở giữa nửa vòng tròn' },
   U:  { icon: '⬅️', short: 'Trên sang TRÁI', say: 'Gạt tầng trên sang bên trái' },
   "U'": { icon: '➡️', short: 'Trên sang PHẢI', say: 'Gạt tầng trên sang bên phải' },
   U2: { icon: '🔄', short: 'Trên 2 lần', say: 'Gạt tầng trên nửa vòng tròn' },
@@ -186,9 +190,13 @@ export function shown(t, mask, greyOn = true) {
   if (mask === 2) return y === -1;
   if (mask === 3) return y <= 0;
   if (mask === 4) return y <= 0 || t.c === 'Y';
+  if (mask === 5) return y <= 0 || (y === 1 && zeros === 1);
   if (mask === 6) return y <= 0 || zeros === 0 || t.c === 'Y';
   if (mask === 7) return y === -1 && !(x === 1 && z === 1);
   if (mask === 8) return y <= 0 && !(x === 1 && z === 1);
+  if (mask === 9) return x === -1 && y <= 0;
+  if (mask === 10) return (x === -1 || x === 1) && y <= 0;
+  if (mask === 11) return (x !== 0 && y <= 0) || (y === 1 && zeros === 0);
   return true;
 }
 

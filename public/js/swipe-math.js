@@ -4,7 +4,7 @@
  */
 import { FN, MV, qOf } from './cube-engine.js';
 
-const VALID_MOVE_RE = /^[URFDLByzx]('|2)?$/;
+const VALID_MOVE_RE = /^[URFDLBMyzx]('|2)?$/;
 const FACE_KEYS = ['U', 'D', 'R', 'L', 'F', 'B'];
 const ARROW_RADIUS = 1.56;
 

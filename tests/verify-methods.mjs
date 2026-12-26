@@ -14,8 +14,9 @@ import {
   twistSeq,
   validate,
 } from '../public/js/cube-engine.js';
-import { E7, STEPS } from '../public/js/lessons.js';
+import { E7, NK, STEPS, SUNE_U } from '../public/js/lessons.js';
 import { STAR_IDS_8355, STEPS_8355 } from '../public/js/lessons-8355.js';
+import { STAR_IDS_ROUX, STEPS_ROUX } from '../public/js/lessons-roux.js';
 import { solveForKid } from '../public/js/beginner-solver.js';
 import { WIZARD_NODES } from '../public/js/wizard-data.js';
 
@@ -234,6 +235,109 @@ function assertNoJargon(text, ctx) {
   console.log(`✓ Test 2: STEPS_8355 (${STEPS_8355.length} steps, ${total8355Cases} cases) verified mathematically & kid-friendly`);
 }
 
+function assertNoRouxJargon(text, ctx) {
+  assert.ok(
+    !/\b(DFR|UFR|UFL|UBR|UBL|CMLL|LSE|EOLR|F2L|OLL|PLL)\b/.test(text),
+    `Found adult cubing jargon in Roux prose ${ctx}: "${text}"`
+  );
+}
+
+function checkLeftWall(s, ctx) {
+  for (const t of s.filter((x) => x.p[0] === -1 && x.p[1] <= 0)) {
+    assert.equal(t.c, centerColor(s, t.n), `${ctx}: left wall sticker ${t.p}/${t.n} mismatch`);
+  }
+}
+
+function checkRightWall(s, ctx) {
+  for (const t of s.filter((x) => x.p[0] === 1 && x.p[1] <= 0)) {
+    assert.equal(t.c, centerColor(s, t.n), `${ctx}: right wall sticker ${t.p}/${t.n} mismatch`);
+  }
+}
+
+function checkBothWalls(s, ctx) {
+  checkLeftWall(s, ctx);
+  checkRightWall(s, ctx);
+}
+
+function checkTopCornersSolved(s, ctx) {
+  for (const p of [[1, 1, 1], [1, 1, -1], [-1, 1, 1], [-1, 1, -1]]) {
+    assert.ok(isCornerSolved(s, p), `${ctx}: top corner ${p} must be solved`);
+  }
+}
+
+// ------------------------------------------------------------
+// 2b. Test STEPS_ROUX & STAR_IDS_ROUX
+// ------------------------------------------------------------
+{
+  assert.deepEqual(STAR_IDS_ROUX, ['r0', 'r1', 'r2', 'r3', 'r4'], 'STAR_IDS_ROUX mismatch');
+  assert.equal(STEPS_ROUX.length, 5, 'STEPS_ROUX must contain 5 steps');
+
+  let totalRouxCases = 0;
+  for (const step of STEPS_ROUX) {
+    for (const key of ['id', 'emoji', 'tab', 'shortTitle', 'title', 'goal', 'how', 'Y', 'mask', 'cases', 'tip']) {
+      assert.ok(key in step, `Missing key "${key}" in Roux step ${step.id}`);
+    }
+    assert.ok(STAR_IDS_ROUX.includes(step.id));
+    assertNoAnhWord(step.title, step.id);
+    assertNoAnhWord(step.goal, step.id);
+    assertNoAnhWord(step.tip, step.id);
+    assertNoRouxJargon(step.title, step.id);
+    assertNoRouxJargon(step.goal, step.id);
+    assertNoRouxJargon(step.tip, step.id);
+    step.how.forEach((line, i) => {
+      assertNoAnhWord(line, `${step.id}.how[${i}]`);
+      assertNoRouxJargon(line, `${step.id}.how[${i}]`);
+    });
+    assert.ok(step.cases.length >= 3, `Roux step ${step.id} should have at least 3 cases`);
+
+    for (const cas of step.cases) {
+      assert.ok(cas.name && Array.isArray(cas.segs) && cas.segs.length > 0);
+      assertNoAnhWord(cas.name, `${step.id}/${cas.name}`);
+      assertNoRouxJargon(cas.name, `${step.id}/${cas.name}`);
+      if (cas.setup != null) assertValidTokens(cas.setup, `${step.id}/${cas.name} setup`);
+      const seqParts = [];
+      for (const [mv, note] of cas.segs) {
+        assertValidTokens(mv, `${step.id}/${cas.name}`);
+        assertNoAnhWord(note, `${step.id}/${cas.name} note`);
+        assertNoRouxJargon(note, `${step.id}/${cas.name} note`);
+        seqParts.push(mv);
+      }
+      const sol = moves(seqParts.join(' ')).join(' ');
+      const st0 = cas.setup != null
+        ? apply(solved(), cas.setup)
+        : step.demo
+          ? apply(solved(), step.Y)
+          : apply(apply(solved(), step.Y), inv(sol));
+      const st1 = apply(cloneState(st0), sol);
+
+      if (step.id === 'r0') {
+        assert.equal(isSolved(st0), true, `r0 "${cas.name}" must start solved`);
+        if (cas.name.includes('M × 4') || cas.name.includes('M2 × 2')) {
+          assert.equal(isSolved(st1), true, `r0 "${cas.name}" must finish solved`);
+        }
+      } else if (step.id === 'r1') {
+        checkLeftWall(st1, `r1 "${cas.name}"`);
+      } else if (step.id === 'r2') {
+        checkLeftWall(st0, `r2 "${cas.name}" start`);
+        checkBothWalls(st1, `r2 "${cas.name}" end`);
+      } else if (step.id === 'r3') {
+        checkBothWalls(st0, `r3 "${cas.name}" start`);
+        checkBothWalls(st1, `r3 "${cas.name}" end`);
+        checkTopCornersSolved(st1, `r3 "${cas.name}" end`);
+      } else if (step.id === 'r4') {
+        for (const tok of toks(seqParts.join(' '))) {
+          assert.ok(['M', "M'", 'M2', 'U', "U'", 'U2'].includes(tok), `r4 "${cas.name}" must only use M/U, found "${tok}"`);
+        }
+        checkBothWalls(st0, `r4 "${cas.name}" start`);
+        checkTopCornersSolved(st0, `r4 "${cas.name}" start`);
+        assert.equal(isSolved(st1), true, `r4 "${cas.name}" must finish solved`);
+      }
+      totalRouxCases++;
+    }
+  }
+  console.log(`✓ Test 2b: STEPS_ROUX (${STEPS_ROUX.length} steps, ${totalRouxCases} cases) verified mathematically & zero jargon`);
+}
+
 // ------------------------------------------------------------
 // 3. Test solveForKid()
 // ------------------------------------------------------------
@@ -284,22 +388,32 @@ function assertNoJargon(text, ctx) {
     return { dt, totalMoves: res.totalMoves };
   };
 
-  // Edge cases
+  // Edge cases (including J Perm Step 5/6/7 isolated states)
   checkSolveCase('1-move R', apply(solved(), 'R'));
+  checkSolveCase('Step5 adj edges', apply(solved(), inv(SUNE_U)));
+  checkSolveCase('Step5 opp edges', apply(solved(), inv(`${SUNE_U} U' y' ${SUNE_U} y`)));
+  checkSolveCase('Step6 1 corner matched', apply(solved(), inv(NK)));
+  checkSolveCase('Step6 0 corners matched', apply(solved(), inv(`${NK} y2 ${NK} ${NK} y2`)));
   checkSolveCase('2-corner twist', apply(solved(), twistSeq([2, 4, 0, 0])));
   checkSolveCase('3-corner twist', apply(solved(), twistSeq([0, 2, 2, 2])));
+  checkSolveCase('4-corner twist', apply(solved(), twistSeq([2, 4, 2, 4])));
   checkSolveCase('Ua-perm', apply(solved(), E7));
   checkSolveCase('Ub-perm', apply(solved(), `${E7} ${E7}`));
-  // H-perm: E7 followed by y2 E7? Actually standard H-perm in face turns:
-  // (R2 U2 R2 U2 R2 U) ... wait build exact H-perm using solved cube + E7 combos?
-  // Exact face-turn H-perm: R2 U2 R U2 R2 U2 R2 U2 R U2 R2? Verify with E7:
-  // Ua = (UL->UF->UR); conjugate y2 E7 y2 = (UR->UB->UL); E7 * y2 E7 y2 = (UF,UB)? Let's build H & Z cleanly:
-  // H-perm = R2 U2 R2 U2 R2? No, standard: (R2 L2 D R2 L2 U2 R2 L2 D R2 L2) -> swaps UF<->UB and UR<->UL!
+  // H-perm & Z-perm
   const hPerm = apply(solved(), "R2 L2 D R2 L2 U2 R2 L2 D R2 L2");
-  // Z-perm: swap UF<->UR and UB<->UL (conjugate U-perm × U-perm!)
   const zPerm = apply(solved(), `${E7} U ${E7} U'`);
   checkSolveCase('H-perm', hPerm);
   checkSolveCase('Z-perm', zPerm);
+
+  // Confirm J Perm solver uses Stage 5 SUNE_U / Stage 6 NK / Stage 7 z2+P+D+z2 (no E7)
+  {
+    const res5 = solveForKid(apply(solved(), inv(SUNE_U)));
+    assert.ok(res5.stages.some((st) => st.id === '5' && st.segs.some(([mv]) => mv.includes(SUNE_U))));
+    const res6 = solveForKid(apply(solved(), inv(NK)));
+    assert.ok(res6.stages.some((st) => st.id === '6' && st.segs.some(([mv]) => mv.includes(NK))));
+    const res7 = solveForKid(apply(solved(), inv(twistSeq([2, 4, 0, 0]))));
+    assert.ok(res7.stages.some((st) => st.id === '7' && st.segs.some(([mv]) => mv === 'z2')));
+  }
 
   // Non-standard orientations that pass validate() (even center permutations)
   for (const ori of ['z2', 'y2', "y x'", "y' x'"]) {
@@ -336,7 +450,7 @@ function assertNoJargon(text, ctx) {
   const maxMs = Math.max(...times);
   const avgMoves = (moveCounts.reduce((a, b) => a + b, 0) / moveCounts.length).toFixed(1);
   console.log(
-    `✓ Test 3: solveForKid() solved 100% (50/50 scrambles + 11 solve edge cases + solved + invalid). ` +
+    `✓ Test 3: solveForKid() solved 100% (50/50 scrambles + 16 solve edge cases + solved + invalid). ` +
       `Avg moves: ${avgMoves}, total 50-scramble time: ${totalMs.toFixed(1)} ms, max: ${maxMs.toFixed(1)} ms`
   );
 }
