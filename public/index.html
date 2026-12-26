@@ -44,6 +44,7 @@
       <button type="button" class="mode-btn" data-method="wizard" aria-pressed="false">🧭 Tìm bước bằng hình</button>
       <button type="button" class="mode-btn" data-method="conventions" aria-pressed="false">📐 Quy ước xoay</button>
       <button type="button" class="mode-btn compare-btn" id="bCompareMethods">📊 So sánh 3 cách</button>
+      <button type="button" class="mode-btn doctor-btn" id="bDoctor">🩺 Khám khối bị tháo</button>
     </div>
     <div id="styleBar" class="mode-group" role="group" aria-label="Kiểu ký hiệu">
       <button type="button" class="mode-btn" data-style="kids" aria-pressed="true">🧒 Không chữ</button>
@@ -152,6 +153,7 @@
 
         <div class="row">
           <button type="button" class="go" id="mCheck">✅ Kiểm tra khối</button>
+          <button type="button" class="doctor-btn" id="mDiagnose">🩺 Khám khối bị tháo</button>
           <button type="button" class="scan-btn" id="mScan">📷 Quét bằng camera</button>
           <button type="button" class="solve-btn" id="mSolve">🧭 Chỉ bé giải khối này từng bước!</button>
           <button type="button" id="mClear">🧹 Xóa tô lại</button>
@@ -159,6 +161,7 @@
           <button type="button" id="mReset">🎨 Màu chuẩn</button>
         </div>
         <p class="msg" id="mMsg" role="status"></p>
+        <div id="mineDiagnosis" class="mine-diag" hidden aria-live="polite"></div>
         <div id="mineGuide" class="mine-guide" hidden></div>
         <p class="tip-box">Ô có chấm tròn là ô giữa, không đổi màu được: bé cầm khối thật sao cho tâm vàng ở trên, tâm xanh lá ở trước. Mặt dưới (D) tô theo đúng chiều lật nhìn xuống (hàng trên sát mặt trước).</p>
       </div>
@@ -201,6 +204,7 @@
         <button type="button" id="bRescueClear">🧹 Xóa chọn lại</button>
         <button type="button" class="go" id="bRescueApply">↩️ Áp dụng cách cứu</button>
         <button type="button" id="bRescueToMine">🎨 Sang Khối của bé</button>
+        <button type="button" class="doctor-btn" id="bRescueDoctor">🩺 Nghi khối bị tháo?</button>
       </div>
     </div>
   </div>
@@ -298,6 +302,36 @@
         </div>
         <button type="button" class="solve-btn welcome-ok-btn" id="wBtnHoldOk">✅ Con cầm đúng rồi! Bắt đầu thôi!</button>
         <button type="button" class="welcome-skip" id="wBtnBack">← Chọn lại</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Bác Sĩ Rubik: chẩn đoán khối bị tháo rời / lắp nhầm chiều -->
+  <div class="modal-bg" id="doctorModal" hidden role="dialog" aria-modal="true" aria-labelledby="doctorTitle">
+    <div class="modal-card doctor-card">
+      <div class="modal-head">
+        <h2 id="doctorTitle">🩺 Bác Sĩ Rubik — Khám khối bị tháo</h2>
+        <button type="button" class="modal-close" id="closeDoctor" aria-label="Đóng">✕</button>
+      </div>
+      <div class="doc-tabs" role="tablist" aria-label="Chế độ khám khối">
+        <button type="button" role="tab" id="docTabQuick" aria-selected="true">⚡ Khám nhanh 5 giây</button>
+        <button type="button" role="tab" id="docTabScan" aria-selected="false">🔬 Khám từ Khối của bé</button>
+      </div>
+
+      <div id="docQuickView">
+        <p class="modal-lead">Không cần tô 54 ô! Bé và ba mẹ nhìn khối thật rồi chạm vào hình giống nhất:</p>
+        <div class="doc-sym-grid" id="docSymptomGrid"></div>
+        <div class="doc-detail" id="docSymptomDetail" hidden></div>
+      </div>
+
+      <div id="docScanView" hidden>
+        <div id="docReport" class="doc-report" aria-live="polite"></div>
+        <div class="row doc-actions">
+          <button type="button" class="go" id="bDocSpotlight">🔦 Soi miếng lỗi trên 3D</button>
+          <button type="button" class="solve-btn" id="bDocRepair">✨ Sửa thử trên khối ảo</button>
+          <button type="button" id="bDocToMine">🎨 Về Khối của bé</button>
+          <button type="button" class="scan-btn" id="bDocScanCam">📷 Quét bằng camera</button>
+        </div>
       </div>
     </div>
   </div>

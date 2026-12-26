@@ -46,6 +46,9 @@ export const EXTRA_SPEECH_LINES = {
   quest_done: 'Hoan hô! Bé vừa hoàn thành một nhiệm vụ vui hôm nay rồi!',
   streak_up: 'Tuyệt vời quá bé ơi! Bé đã hoàn thành cả ba nhiệm vụ và tăng chuỗi ngày chăm chỉ rồi!',
   skin_changed: 'Khối Rubik vừa thay bộ áo mới xinh quá nè bé!',
+  doctor_healthy: 'Khối Rubik của bé hoàn toàn khỏe mạnh, không bị lắp ngược đâu! Mình giải được ngay!',
+  doctor_disassembled: 'Phát hiện khối có mảnh bị lắp ngược hoặc xoay lệch rồi! Bé xem hướng dẫn sửa nhẹ bằng tay nhé!',
+  doctor_repaired: 'Đã sửa thử trên khối ảo thành công! Ba mẹ làm giống vậy trên khối thật là bé giải được ngay!',
 };
 
 const NOTATION_RULES = [

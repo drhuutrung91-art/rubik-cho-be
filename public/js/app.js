@@ -29,6 +29,7 @@ import { METHOD_COMPARISON, PARENT_GUIDE, PRACTICE_TIPS, STAR_IDS, STEPS } from 
 import { STAR_IDS_8355, STEPS_8355 } from './lessons-8355.js';
 import { STAR_IDS_ROUX, STEPS_ROUX } from './lessons-roux.js';
 import { solveForKid } from './beginner-solver.js';
+import { SYMPTOM_CARDS, applyVirtualRepair, diagnoseCube } from './cube-doctor.js';
 import { WIZARD_NODES } from './wizard-data.js';
 import {
   FACE_PRACTICE_ROWS,
@@ -1977,19 +1978,38 @@ $('net').addEventListener('click', (e) => {
   renderNet();
   saveMine();
   $('mMsg').className = 'msg';
+  const md = $('mineDiagnosis');
+  if (md) md.hidden = true;
 });
 
 $('mCheck').onclick = () => {
   const r = relink(state);
+  const md = $('mineDiagnosis');
   if (r.ok) {
+    if (md) md.hidden = true;
     playStepDing();
     speakClip('mine_valid', STATIC_CLIPS.mine_valid);
     showMsg(true, '🎉 Khối của bé hợp lệ và giải được luôn! Bé bấm nút chỉ giải hoặc các nút dưới khối để xoay nhé!');
   } else {
     playOops();
     showMsg(false, r.msg);
+    if (md) {
+      const diag = diagnoseCube(state);
+      md.hidden = false;
+      md.innerHTML = `<span>🩺 ${esc(diag.summary)}</span><button type="button" class="doctor-btn" data-open-doc="scan">Xem cách sửa từng miếng</button>`;
+    }
   }
 };
+
+if ($('mineDiagnosis')) {
+  $('mineDiagnosis').addEventListener('click', (e) => {
+    if (e.target.closest('[data-open-doc="scan"]')) {
+      openDoctorModal('scan');
+    }
+  });
+}
+
+$('mDiagnose').onclick = () => openDoctorModal('scan');
 
 $('mSolve').onclick = startMineSolver;
 
@@ -2004,6 +2024,8 @@ $('mClear').onclick = () => {
   cube.paint();
   renderNet();
   saveMine();
+  const md = $('mineDiagnosis');
+  if (md) md.hidden = true;
   showMsg(true, 'Đã xóa sạch rồi! Bé chọn màu rồi chạm từng ô để tô lại giống khối thật nhé.');
 };
 
@@ -2016,6 +2038,8 @@ $('mSolved').onclick = () => {
   cube.paint();
   renderNet();
   saveMine();
+  const md = $('mineDiagnosis');
+  if (md) md.hidden = true;
   showMsg(true, 'Khối đã sáng đẹp như mới giải xong!');
 };
 
@@ -3383,6 +3407,180 @@ $('bRescueToMine').onclick = () => {
   selectStep(mineStep);
 };
 
+/* ---------- Bác Sĩ Rubik: chẩn đoán khối bị tháo rời / lắp nhầm ---------- */
+let selectedSymptomId = SYMPTOM_CARDS[0].id;
+let lastDoctorDiag = null;
+
+function renderDoctorSymptoms() {
+  const grid = $('docSymptomGrid');
+  const detail = $('docSymptomDetail');
+  if (!grid || !detail) return;
+  grid.innerHTML = SYMPTOM_CARDS.map(
+    (card) => `<button type="button" class="doc-sym-card" data-sym="${esc(card.id)}" aria-pressed="${card.id === selectedSymptomId}">
+      ${card.svg}
+      <strong>${esc(card.emoji)} ${esc(card.title)}</strong>
+      <small>${esc(card.subtitle)}</small>
+    </button>`
+  ).join('');
+  const active = SYMPTOM_CARDS.find((c) => c.id === selectedSymptomId);
+  if (active) {
+    detail.hidden = false;
+    detail.innerHTML = `
+      <h3>${esc(active.emoji)} ${esc(active.verdict)}</h3>
+      <p style="margin:4px 0 6px;font-size:14px;color:var(--mute)"><strong>Nguyên nhân:</strong> ${esc(active.cause)}</p>
+      <ol>${active.steps.map((st) => `<li>${esc(st)}</li>`).join('')}</ol>
+      <p class="doc-safe">🛡️ ${esc(active.safetyTip)}</p>`;
+  } else {
+    detail.hidden = true;
+  }
+}
+
+function getMineStateForDoctor() {
+  if (step && step.free) return state;
+  try {
+    const d = JSON.parse(localStorage.getItem(STORAGE_MINE) || 'null');
+    if (Array.isArray(d) && d.length === 54) {
+      return d.map(([p, n, c]) => ({ p, n, c: /^[YWGBORX]$/.test(c) ? c : 'X', h: [...p] }));
+    }
+  } catch {}
+  return solved();
+}
+
+function renderDoctorScan(announce = false) {
+  const report = $('docReport');
+  if (!report) return;
+  const targetState = getMineStateForDoctor();
+  const diag = diagnoseCube(targetState);
+  lastDoctorDiag = diag;
+
+  const tone = diag.status === 'healthy' ? 'healthy' : diag.status === 'incomplete' ? 'info' : 'bad';
+  const issuesHtml = diag.issues
+    .map(
+      (iss) => `<div class="doc-issue">
+        <strong>• ${esc(iss.title)}</strong>
+        <p>${esc(iss.detail)}</p>
+        <p class="doc-fix">🛠️ ${esc(iss.fixHint)}</p>
+      </div>`
+    )
+    .join('');
+  const healthyNote =
+    diag.status === 'healthy'
+      ? `<p style="margin:0;font-size:14.5px;color:#0b6432;font-weight:700">Nếu bé vẫn thấy khó giải, ba mẹ bấm “Về Khối của bé” rồi chọn “Chỉ bé giải khối này từng bước!” nhé.</p>`
+      : '';
+  report.innerHTML = `<p class="doc-summary ${tone}">${esc(diag.summary)}</p>${issuesHtml}${healthyNote}`;
+
+  const firstPos = diag.issues.find((i) => i.positions && i.positions.length > 0)?.positions[0] || null;
+  if ($('bDocSpotlight')) $('bDocSpotlight').disabled = !firstPos;
+  if ($('bDocRepair')) $('bDocRepair').disabled = !diag.canVirtualRepair;
+
+  if (announce && isSpeechEnabled()) {
+    if (diag.status === 'healthy') speakVi(EXTRA_SPEECH_LINES.doctor_healthy);
+    else if (diag.status === 'disassembled' || diag.status === 'center-error') {
+      speakVi(EXTRA_SPEECH_LINES.doctor_disassembled);
+    }
+  }
+}
+
+function setDoctorTab(tab, announce = false) {
+  const isScan = tab === 'scan';
+  if ($('docTabQuick')) $('docTabQuick').setAttribute('aria-selected', String(!isScan));
+  if ($('docTabScan')) $('docTabScan').setAttribute('aria-selected', String(isScan));
+  if ($('docQuickView')) $('docQuickView').hidden = isScan;
+  if ($('docScanView')) $('docScanView').hidden = !isScan;
+  if (isScan) renderDoctorScan(announce);
+  else renderDoctorSymptoms();
+}
+
+function openDoctorModal(tab = 'quick') {
+  stopPlaying();
+  setDoctorTab(tab, tab === 'scan');
+  if ($('doctorModal')) $('doctorModal').hidden = false;
+  playClick();
+}
+
+function closeDoctorModal() {
+  if ($('doctorModal')) $('doctorModal').hidden = true;
+}
+
+if ($('bDoctor')) $('bDoctor').onclick = () => openDoctorModal('quick');
+if ($('bRescueDoctor')) {
+  $('bRescueDoctor').onclick = () => {
+    closeRescueModal();
+    openDoctorModal('quick');
+  };
+}
+if ($('closeDoctor')) $('closeDoctor').onclick = closeDoctorModal;
+if ($('doctorModal')) {
+  $('doctorModal').addEventListener('click', (e) => {
+    if (e.target === $('doctorModal')) closeDoctorModal();
+  });
+}
+if ($('docTabQuick')) $('docTabQuick').onclick = () => { playClick(); setDoctorTab('quick', false); };
+if ($('docTabScan')) $('docTabScan').onclick = () => { playClick(); setDoctorTab('scan', true); };
+if ($('docSymptomGrid')) {
+  $('docSymptomGrid').addEventListener('click', (e) => {
+    const card = e.target.closest('button[data-sym]');
+    if (!card) return;
+    selectedSymptomId = card.dataset.sym;
+    playClick();
+    renderDoctorSymptoms();
+  });
+}
+if ($('bDocSpotlight')) {
+  $('bDocSpotlight').onclick = () => {
+    const firstIssue = lastDoctorDiag?.issues?.find((i) => i.positions && i.positions.length > 0);
+    if (!firstIssue) return;
+    const pos = firstIssue.positions[0];
+    closeDoctorModal();
+    if (!step.free) selectStep(mineStep);
+    cube.setSpotlight(pos, null);
+    setMascot('🔦', `Chú ý ${firstIssue.title} trên khối 3D nhé!`);
+    playClick();
+  };
+}
+if ($('bDocRepair')) {
+  $('bDocRepair').onclick = () => {
+    if (!step.free) selectStep(mineStep);
+    const diag = diagnoseCube(state);
+    const res = applyVirtualRepair(state, diag);
+    if (!res.ok) {
+      playOops();
+      showMsg(false, res.error);
+      return;
+    }
+    closeMineGuide(true);
+    cube.flush();
+    state = res.state;
+    relink(state);
+    hist = [];
+    cube.paint();
+    cube.setSpotlight(null, null);
+    renderNet();
+    saveMine();
+    const md = $('mineDiagnosis');
+    if (md) md.hidden = true;
+    showMsg(true, `✨ Đã sửa thử thành công trên khối ảo (${res.appliedSteps.join(' · ')}). Ba mẹ làm giống vậy trên khối thật là bé giải được ngay!`);
+    playStepDing();
+    launchConfetti(confettiCanvas);
+    if (isSpeechEnabled()) speakVi(EXTRA_SPEECH_LINES.doctor_repaired);
+    renderDoctorScan(false);
+  };
+}
+if ($('bDocToMine')) {
+  $('bDocToMine').onclick = () => {
+    closeDoctorModal();
+    playClick();
+    selectStep(mineStep);
+  };
+}
+if ($('bDocScanCam')) {
+  $('bDocScanCam').onclick = () => {
+    closeDoctorModal();
+    if (!step.free) selectStep(mineStep);
+    if ($('mScan')) $('mScan').click();
+  };
+}
+
 $('mScan').onclick = () => {
   openScanModal();
 };
@@ -3615,6 +3813,7 @@ document.addEventListener('keydown', (e) => {
     closeRescueModal();
     closeScanModal();
     closeDailyModal();
+    closeDoctorModal();
     closeWelcomeModal(true);
     return;
   }
